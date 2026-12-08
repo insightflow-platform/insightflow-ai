@@ -1,12 +1,11 @@
-# InsightFlow AI v2
+# InsightFlow AI
 
 An AI data analyst and decision platform for a UK online retailer. Managers ask business questions in English or Arabic, in a web
 app or in Slack, and get verified numbers with the SQL behind them. Around the analyst sit forecasts, churn prediction, anomaly
 alerts, revenue-leakage detection, a what-if simulator, a risk register, an approval-gated decision loop and a self-healing
 reliability layer. 20 n8n workflows run the automations. Everything the AI touches is read-only, audited and free of personal data.
 
-v1 was a six-page analyst platform (still inside v2, same endpoints and workflow names). v2 adds the decision layer, MLOps, data
-ingestion, reliability and 14 more workflows. The requirement-by-requirement feature status is documented in [docs/reports/feature_status.md](docs/reports/feature_status.md).
+The platform combines a six-page analyst experience with the decision layer, MLOps, data ingestion, reliability, and 14 additional workflows. The requirement-by-requirement feature status is documented in [docs/reports/feature_status.md](docs/reports/feature_status.md).
 
 **Stack:** React + TypeScript + Tailwind + Recharts + React Flow · FastAPI · PostgreSQL 16 + pgvector (Supabase) · n8n Cloud · Groq (primary
 LLM) with Gemini fallback · XGBoost + SHAP + scikit-learn · QuickChart · Slack + Gmail · Docker + GitHub Actions.
@@ -121,46 +120,42 @@ investigate or retrain on it; it is shown in Model Ops as it is.
 - Frontend: `npm run build` (type-check + production build).
 
 ## How a question is answered
-```
-web / Slack → FastAPI /chat → n8n WF-01 (or the built-in agent) → pre-check (write/PII → blocked + logged)
-→ LLM agent with Postgres memory (Groq primary, Gemini fallback behind circuit breakers)
-→ tools: schema, run_sql, docs search, forecast, churn, anomalies, explain, what-if, leakage, root cause, risks
-→ run_sql: sqlglot AST guard → read-only DB role, READ ONLY transaction, 5 s, ≤100 rows, 3 attempts, every attempt audited
-→ /agent/finalize builds the answer contract from what really ran
-```
+    web / Slack → FastAPI /chat → n8n WF-01 (or the built-in agent) → pre-check (write/PII → blocked + logged)
+    → LLM agent with Postgres memory (Groq primary, Gemini fallback behind circuit breakers)
+    → tools: schema, run_sql, docs search, forecast, churn, anomalies, explain, what-if, leakage, root cause, risks
+    → run_sql: sqlglot AST guard → read-only DB role, READ ONLY transaction, 5 s, ≤100 rows, 3 attempts, every attempt audited
+    → /agent/finalize builds the answer contract from what really ran
+
 Three independent safety layers (intent pre-check, AST guard, read-only role). Business-changing actions need an approved request from a
 manager; the requester cannot approve their own request. Architecture diagrams: [docs/guides/architecture.md](docs/guides/architecture.md).
 
 ## Repository layout
-```
-backend/            FastAPI app: app/{core,agent,ml,routers,services/{decisions,reliability}}, scripts/, models/, tests/
-frontend/           React app (src/pages, src/demo)
-database/           schema.sql, security.sql, migrations/ (001 roles, 010 decisions, 020 reliability, 030 mlops + ingestion)
-n8n/                workflows/WF-01..20 JSON, InsightFlow_AI_Workflows.zip
-scripts/            run_eval.py (20-question evaluation runner)
-testing/            test_plan.md, n8n_dry_run.mjs
-notebooks/          ml_training.ipynb (evaluation through app.ml, executed)
-presentation/       final presentation deck (.pptx, .pdf)
-docs/               guides/, evaluation/, reports/, business/ (documents the agent searches)
-prompts/            agent_system_prompt.md
-data/               prepare_data.py, cleaned/ (committed), raw/ (downloaded, ignored)
-.github/workflows/  ci.yml
-```
+    backend/            FastAPI app: app/{core,agent,ml,routers,services/{decisions,reliability}}, scripts/, models/, tests/
+    frontend/           React app (src/pages, src/demo)
+    database/           schema.sql, security.sql, migrations/ (001 roles, 010 decisions, 020 reliability, 030 mlops + ingestion)
+    n8n/                workflows/WF-01..20 JSON, InsightFlow_AI_Workflows.zip
+    scripts/            run_eval.py (20-question evaluation runner)
+    testing/            test_plan.md, n8n_dry_run.mjs
+    notebooks/          ml_training.ipynb (evaluation through app.ml, executed)
+    presentation/       final presentation deck (.pptx, .pdf)
+    docs/               guides/, evaluation/, reports/, business/ (documents the agent searches)
+    prompts/            agent_system_prompt.md
+    data/               prepare_data.py, cleaned/ (committed), raw/ (downloaded, ignored)
+    .github/workflows/  ci.yml
 
 ## Quick start (local)
 Needs Python 3.12+, Node 20+, PostgreSQL 15+ with pgvector. Cloud deployment: [deployment.md](docs/guides/deployment.md).
-```bash
-python -m venv .venv && . .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install -r backend/requirements.txt pytest
-cp .env.example .env                                    # set ADMIN_DATABASE_URL, role passwords, API_KEY, JWT_SECRET, ADMIN_PASSWORD, DATABASE_URL, READONLY_DATABASE_URL
-python backend/scripts/setup_database.py                # schema, migrations 001-030, 1,027,022 lines, roles (about 3 min)
-python backend/scripts/train_models.py                  # trains, evaluates, registers (about 4 min), writes docs/evaluation/ml_metrics.json
-python backend/scripts/ingest_docs.py                   # business docs for search
-cd backend && APP_ENV=development uvicorn app.main:app --port 8000      # API
-cd frontend && npm install && npm run dev                               # web app on :5173
-cd backend && python -m pytest -q                                        # 302 tests (needs the database)
-node testing/n8n_dry_run.mjs http://127.0.0.1:8000 "$API_KEY"           # all 20 workflows against the API
-```
+
+    python -m venv .venv && . .venv/bin/activate            # Windows: .venv\Scripts\activate
+    pip install -r backend/requirements.txt pytest
+    cp .env.example .env                                    # set ADMIN_DATABASE_URL, role passwords, API_KEY, JWT_SECRET, ADMIN_PASSWORD, DATABASE_URL, READONLY_DATABASE_URL
+    python backend/scripts/setup_database.py                # schema, migrations 001-030, 1,027,022 lines, roles (about 3 min)
+    python backend/scripts/train_models.py                  # trains, evaluates, registers (about 4 min), writes docs/evaluation/ml_metrics.json
+    python backend/scripts/ingest_docs.py                   # business docs for search
+    cd backend && APP_ENV=development uvicorn app.main:app --port 8000      # API
+    cd frontend && npm install && npm run dev                               # web app on :5173
+    cd backend && python -m pytest -q                                        # 302 tests (needs the database)
+    node testing/n8n_dry_run.mjs http://127.0.0.1:8000 "$API_KEY"           # all 20 workflows against the API
 
 ## Honest limitations
 - **No cost, inventory or outcome data.** Profit uses a simulated cost ratio per product and is always called *estimated*. "Branches" are markets and countries. Intervention outcomes in the closed loop come from replaying a past date with a control group and are labelled *Simulated*; the intervention was not really carried out.
