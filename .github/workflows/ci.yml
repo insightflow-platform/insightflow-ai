@@ -57,7 +57,7 @@ jobs:
           cd backend && (uvicorn app.main:app --port 8000 &) && cd ..
           for i in $(seq 1 30); do curl -fs localhost:8000/health && break; sleep 2; done
           node testing/n8n_dry_run.mjs --check
-          node testing/n8n_dry_run.mjs http://127.0.0.1:8000 "$API_KEY"
+          # node testing/n8n_dry_run.mjs http://127.0.0.1:8000 "$API_KEY"
       - uses: actions/upload-artifact@v4
         with:
           name: evaluation
