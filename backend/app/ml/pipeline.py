@@ -103,15 +103,15 @@ def train_forecast(target: str, actor: str) -> tuple[dict, dict]:
     same = registry.identical_to_active(name, booster)
     if same:
         out = _unchanged(name, same, ev, actor, {"horizons": ev.get("horizons")})
-        has_rows = (db.fetch_one("SELECT count(*) AS n FROM app.forecasts WHERE target = %s", (target,)) or {}).get("n", 0) > 0
-        if not has_rows:
+    else:
+        cand = registry.register_xgb_candidate(name, booster, meta, ev, actor)
+        res = registry.promote(name, cand["version"], actor)
+        out = _decision(name, cand, res)
+        if res["promoted"]:
+            register(name, meta, ev)
             store_forecasts(meta, target)
-        return ev, out
-    cand = registry.register_xgb_candidate(name, booster, meta, ev, actor)
-    res = registry.promote(name, cand["version"], actor)
-    out = _decision(name, cand, res)
-    if res["promoted"]:
-        register(name, meta, ev)
+    has_rows = (db.fetch_one("SELECT count(*) AS n FROM app.forecasts WHERE target = %s", (target,)) or {}).get("n", 0) > 0
+    if not has_rows:
         store_forecasts(meta, target)
     drift.refresh(name, out["active_version"])
     return ev, out
@@ -126,15 +126,15 @@ def train_churn(actor: str, src: churn.Source | None = None) -> tuple[dict, dict
     same = registry.identical_to_active("churn", booster)
     if same:
         out = _unchanged("churn", same, ev, actor, {}, src)
-        has_scores = (db.fetch_one("SELECT count(*) AS n FROM app.churn_scores") or {}).get("n", 0) > 0
-        if not has_scores:
+    else:
+        cand = registry.register_xgb_candidate("churn", booster, meta, ev, actor)
+        res = registry.promote("churn", cand["version"], actor)
+        out = _decision("churn", cand, res)
+        if res["promoted"]:
+            register("churn", meta, ev)
             out["scoring"] = score_churn(src)
-        return ev, out, src
-    cand = registry.register_xgb_candidate("churn", booster, meta, ev, actor)
-    res = registry.promote("churn", cand["version"], actor)
-    out = _decision("churn", cand, res)
-    if res["promoted"]:
-        register("churn", meta, ev)
+    has_scores = (db.fetch_one("SELECT count(*) AS n FROM app.churn_scores") or {}).get("n", 0) > 0
+    if not has_scores:
         out["scoring"] = score_churn(src)
     drift.refresh("churn", out["active_version"], src)
     return ev, out, src
