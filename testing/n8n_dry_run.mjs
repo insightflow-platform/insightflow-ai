@@ -15,7 +15,16 @@ import path from 'node:path';
 
 const argv = process.argv.slice(2);
 const DIR = path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1')), '..', 'n8n', 'workflows');
-const BUILD_API = process.env.N8N_BUILD_API ?? 'https://insightflow-api.onrender.com';
+const BUILD_APIS = [
+  process.env.N8N_BUILD_API,
+  'https://insightflow-api.onrender.com',
+  'http://localhost:8000',
+  'http://127.0.0.1:8000',
+  'http://localhost:8010',
+  'http://127.0.0.1:8010',
+  'http://host.docker.internal:8000',
+  'http://backend:8000',
+].filter(Boolean);
 const CHECK = argv[0] === '--check';
 const API = CHECK ? '' : (argv[0] ?? 'http://127.0.0.1:8010');
 const KEY = CHECK ? '' : (argv[1] ?? process.env.API_KEY);
@@ -26,8 +35,7 @@ const fail = (m) => { failures++; console.log('   FAIL', m); };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 // ---------------------------------------------------------------- loading
-const WF_RE = /^(?:WF-)?\d\d(?:\s*-\s*|_).*\.json$/;
-const FILES = fs.readdirSync(WFDIR).filter(f => WF_RE.test(f)).sort();
+const FILES = fs.readdirSync(WFDIR).filter(f => /^\d\d\s*-\s*.*\.json$/.test(f)).sort();
 const WFS = {};          // file -> { wf, byName }
 const BY_ID = {};        // workflow id -> file
 for (const f of FILES) {
@@ -36,10 +44,7 @@ for (const f of FILES) {
   WFS[f] = { wf, byName: Object.fromEntries(wf.nodes.map(n => [n.name, n])) };
   BY_ID[wf.id] = f;
 }
-const fileOf = (n) => {
-  const pad = String(n).padStart(2, '0');
-  return FILES.find(f => f.startsWith(`${pad} - `) || f.startsWith(`WF-${pad}_`));
-};
+const fileOf = (n) => FILES.find(f => f.startsWith(`${String(n).padStart(2, '0')} - `));
 
 // ---------------------------------------------------------------- --check: every expression and Code node must compile
 const CTX_NAMES = ['$', '$json', '$input', '$execution', '$workflow', '$fromAI', '$itemIndex', '$items'];
@@ -137,14 +142,15 @@ async function httpNode(node, run, item, extra = {}) {
     if (!/\/api\/v1\/executions\/\w+/.test(url)) fail(`${node.name}: unexpected n8n API url ${url}`);
     return p.method === 'POST' ? { id: '9001', status: 'running' } : { id: '9001', status: run.shared.opts.retryResult ?? 'success', finished: true };
   }
-  if (url.startsWith(BUILD_API)) url = API + url.slice(BUILD_API.length);
+  const matchedBase = BUILD_APIS.find(b => url.startsWith(b));
+  if (matchedBase) url = API + url.slice(matchedBase.length);
   const own = url.startsWith(API);
   if (own && p.method === 'POST' && /\/models\/[^/]+\/retrain$/.test(url)) {
     stub('POST /models/{name}/retrain (heavy training job)');
     return { job: { id: 0, model_name: url.split('/').at(-2), status: 'queued' }, stubbed: true };
   }
   const headers = {};
-  if (own && p.authentication === 'genericCredentialType') headers['X-API-Key'] = KEY;
+  if (own && p.authentication && p.authentication !== 'none') headers['X-API-Key'] = KEY;
   for (const h of p.headerParameters?.parameters ?? []) headers[h.name] = String(h.value);
   if (p.sendQuery) url += (url.includes('?') ? '&' : '?') + new URLSearchParams(p.queryParameters.parameters.map(q => [q.name, String(q.value)]));
   let body;
@@ -626,4 +632,4 @@ async function main() {
   process.exit(failures ? 1 : 0);
 }
 
-main().catch(e => { console.error(e); process.exit(1); });
+main().catch(e => { console.error(e); process.exit(1); });git add testing/n8n_dry_run.mjs
