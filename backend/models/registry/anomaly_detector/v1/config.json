@@ -1,0 +1,41 @@
+{
+  "constants": {
+    "BASE_WEEKS": 6,
+    "HIST_DAYS": 60,
+    "LEVEL_DAYS": 10,
+    "RESID_WEEKS": 8
+  },
+  "method": "weekday-adjusted expected value + trailing robust z",
+  "metrics": [
+    "revenue",
+    "orders",
+    "avg_order_value",
+    "cancellation_rate",
+    "new_customers"
+  ],
+  "min_dev_pct": 25.0,
+  "min_expected": {
+    "avg_order_value": 50.0,
+    "new_customers": 3.0,
+    "orders": 5.0,
+    "revenue": 2000.0
+  },
+  "min_robust_z": 3.0,
+  "scope_metrics": {
+    "company": [
+      "revenue",
+      "orders",
+      "avg_order_value",
+      "cancellation_rate",
+      "new_customers"
+    ],
+    "market:International": [
+      "revenue",
+      "orders"
+    ],
+    "market:United Kingdom": [
+      "revenue",
+      "orders"
+    ]
+  }
+}

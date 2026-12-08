@@ -1,0 +1,522 @@
+{
+  "name": "14 - Business Risk Radar",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 */6 * * *"
+            }
+          ]
+        }
+      },
+      "id": "2eacced1-1f7d-55b1-92e0-431689bd287e",
+      "name": "Every 6 hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        208
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "37871bdc-a107-527a-a73b-a142354eb0ec",
+      "name": "Run Now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { started: Date.now() } }];"
+      },
+      "id": "f3a741a2-ad87-5b79-a789-65f90050516b",
+      "name": "Start",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/risks/refresh",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "29885e7b-475d-50ae-8510-deb3aa94adb3",
+      "name": "Refresh Risks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        304
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/risks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "open"
+            },
+            {
+              "name": "limit",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "daca4427-a73a-51d7-94f5-72517e655a18",
+      "name": "Open Risks",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        304
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/risks/heatmap",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "c94ffbc0-f684-5d14-955e-fe0b33e78797",
+      "name": "Heatmap",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        304
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const risks = $('Open Risks').first().json.items || [];\nconst hm = $json;\nconst sev = s => risks.filter(r => r.severity === s);\nconst crit = sev('critical'), high = sev('high');\nconst fm = n => Number(n).toLocaleString('en-GB', { maximumFractionDigits: 0 });\nconst row = r => `• [${r.severity}] ${r.category}: ${r.title}${r.impact_gbp != null ? ' (est. GBP ' + fm(r.impact_gbp) + ')' : ' (impact not quantified)'}`;\nconst text = `Business risk radar: ${hm.total_risks} open risks (${crit.length} critical, ${high.length} high). Known quantified impact GBP ${fm($('Open Risks').first().json.known_impact_gbp || 0)}.\\n` +\n  [...crit, ...high].slice(0, 6).map(row).join('\\n');\nreturn [{ json: { text, critical: crit.length, high: high.length, total: hm.total_risks, refresh: $('Refresh Risks').first().json, top: [...crit, ...high].slice(0, 6),\n  started: $('Start').first().json.started } }];"
+      },
+      "id": "540c5a3e-ed1a-5864-a874-699ff6a67564",
+      "name": "Assess Radar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1ecdd257-db09-54cd-bb44-a15bd854920b",
+              "leftValue": "={{ !!($json.critical + $json.high > 0) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b9acf3be-bdb5-502b-ba1a-f0a9b23c5b42",
+      "name": "Critical or High?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1328,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'C0000000000', text: $json.text, unfurl_links: false }) }}",
+        "options": {}
+      },
+      "id": "accbfd3e-57e0-55f8-9d0f-65da6fe85e35",
+      "name": "Post Radar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1552,
+        224
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "132aedb9-cfba-5537-bfaf-43e3b81d2f48",
+              "leftValue": "={{ !!($('Assess Radar').first().json.critical > 0) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4dac753d-3128-5dad-ae45-d641f47acb7e",
+      "name": "Critical?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_SENDTO",
+        "subject": "=[URGENT] InsightFlow AI Risk Radar: {{ $('Assess Radar').first().json.critical }} Critical Risk(s) Detected",
+        "message": "=<div style=\"margin:0;padding:24px 12px;background-color:#f4f6fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;\">\n  <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width:660px;margin:0 auto;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;\">\n    <tr>\n      <td style=\"background:linear-gradient(135deg,#0f172a 0%,#7f1d1d 60%,#dc2626 100%);padding:28px 32px;color:#ffffff;\">\n        <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\">\n          <tr>\n            <td style=\"font-size:20px;font-weight:700;\">InsightFlow <span style=\"font-weight:400;color:#fca5a5;\">AI</span></td>\n            <td align=\"right\">\n              <span style=\"display:inline-block;background-color:rgba(239,68,68,0.25);color:#fecaca;border:1px solid rgba(254,202,202,0.45);font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;letter-spacing:0.5px;\">● CRITICAL RISK ALERT</span>\n            </td>\n          </tr>\n        </table>\n        <h1 style=\"margin:18px 0 6px 0;font-size:23px;line-height:1.3;font-weight:700;color:#ffffff;\">Business Risk Radar Alert</h1>\n        <p style=\"margin:0;font-size:13px;color:#fecaca;\">Immediate management review recommended for active critical risks.</p>\n      </td>\n    </tr>\n    <tr>\n      <td style=\"padding:26px 32px;\">\n        <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin-bottom:18px;\">\n          <tr>\n            <td width=\"32%\" style=\"background-color:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:14px;text-align:center;\">\n              <div style=\"font-size:11px;font-weight:700;text-transform:uppercase;color:#b91c1c;\">Critical</div>\n              <div style=\"font-size:26px;font-weight:800;color:#dc2626;margin-top:4px;\">{{ $('Assess Radar').first().json.critical }}</div>\n            </td>\n            <td width=\"2%\"></td>\n            <td width=\"32%\" style=\"background-color:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:14px;text-align:center;\">\n              <div style=\"font-size:11px;font-weight:700;text-transform:uppercase;color:#b45309;\">High</div>\n              <div style=\"font-size:26px;font-weight:800;color:#d97706;margin-top:4px;\">{{ $('Assess Radar').first().json.high }}</div>\n            </td>\n            <td width=\"2%\"></td>\n            <td width=\"32%\" style=\"background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px;text-align:center;\">\n              <div style=\"font-size:11px;font-weight:700;text-transform:uppercase;color:#475569;\">Total Open</div>\n              <div style=\"font-size:26px;font-weight:800;color:#0f172a;margin-top:4px;\">{{ $('Assess Radar').first().json.total }}</div>\n            </td>\n          </tr>\n        </table>\n\n        <div style=\"margin-bottom:22px;\">\n          <div style=\"font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#64748b;margin-bottom:6px;\">Risk Severity Distribution</div>\n          <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"height:12px;border-radius:999px;overflow:hidden;background-color:#e2e8f0;\">\n            <tr>\n              <td width=\"{{ Math.max(5, Math.round((Number($('Assess Radar').first().json.critical ?? 0) / Math.max(1, Number($('Assess Radar').first().json.total ?? 1))) * 100)) }}%\" style=\"background-color:#dc2626;height:12px;\"></td>\n              <td width=\"{{ Math.max(5, Math.round((Number($('Assess Radar').first().json.high ?? 0) / Math.max(1, Number($('Assess Radar').first().json.total ?? 1))) * 100)) }}%\" style=\"background-color:#f59e0b;height:12px;\"></td>\n              <td style=\"background-color:#cbd5e1;height:12px;\"></td>\n            </tr>\n          </table>\n        </div>\n\n        <div style=\"font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#4f46e5;margin-bottom:10px;\">Top Priority Risks</div>\n        {{ (Array.isArray($('Assess Radar').first().json.top) && $('Assess Radar').first().json.top.length) ? '<table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:22px;\">' + $('Assess Radar').first().json.top.map(r => '<tr><td style=\"padding:12px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#1e293b;\"><span style=\"display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;text-transform:uppercase;margin-right:8px;' + (r.severity === 'critical' ? 'background-color:#fee2e2;color:#b91c1c;' : 'background-color:#fef3c7;color:#b45309;') + '\">' + r.severity + '</span><strong>' + r.category + ':</strong> ' + r.title + (r.impact_gbp != null ? ' <span style=\"color:#dc2626;font-weight:700;\">(Est. GBP ' + Number(r.impact_gbp).toLocaleString('en-GB', { maximumFractionDigits: 0 }) + ')</span>' : '') + '</td></tr>').join('') + '</table>' : '<div style=\"background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px 20px;font-size:13.5px;line-height:1.7;color:#1e293b;margin-bottom:22px;\">' + ($('Assess Radar').first().json.text ?? '').replace(/\\n/g, '<br>') + '</div>' }}\n\n        <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\">\n          <tr>\n            <td style=\"border-radius:10px;background:linear-gradient(135deg,#2563eb 0%,#4f46e5 100%);\">\n              <a href=\"https://insightflow-ai-taupe.vercel.app/app/risk-radar\" target=\"_blank\" style=\"display:inline-block;padding:12px 24px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;\">Open Risk Radar & Evidence →</a>\n            </td>\n          </tr>\n        </table>\n      </td>\n    </tr>\n    <tr>\n      <td style=\"background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 32px;font-size:12px;color:#64748b;text-align:center;\">\n        Automated Alert · <strong>InsightFlow AI</strong> Risk Radar (WF-14)\n      </td>\n    </tr>\n  </table>\n</div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "791ed81a-d1f0-5066-bc60-2647a502d4d0",
+      "name": "Email Managers",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1984,
+        160
+      ],
+      "webhookId": "42d66a60-4794-4aa7-afc4-593f880f6288",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-14', status: 'success', trigger: 'schedule', duration_ms: Date.now() - $('Start').first().json.started, details: { total: $('Assess Radar').first().json.total, critical: $('Assess Radar').first().json.critical, high: $('Assess Radar').first().json.high, refresh: $('Assess Radar').first().json.refresh } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "4118d83f-03b0-54ae-baf2-9b0bb037bc73",
+      "name": "Log Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2208,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Failed node -> /errors/report body. The API classifies it (retryable or not) and redacts secrets and PII again.\nreturn $input.all().map(it => {\n  const e = it.json.error ?? it.json;\n  const msg = typeof e === 'string' ? e : (e.message || e.description || JSON.stringify(e));\n  const code = Number(e.httpCode ?? e.status ?? e.statusCode);\n  return { json: {\n    source: 'n8n', service: 'n8n', workflow: 'WF-14',\n    operation: String((e.node && e.node.name) || e.name || 'node').slice(0, 100),\n    message: String(msg).slice(0, 1500), error_type: String(e.name || 'NodeApiError').slice(0, 100),\n    ...(code >= 100 && code <= 599 ? { status_code: code } : {}),\n    correlation_id: `n8n:${$workflow.id}:${$execution.id}`.slice(0, 80),\n    context: { execution_id: String($execution.id), handled: true },\n  } };\n});"
+      },
+      "id": "5a898024-f07f-58c0-b134-b9e4a6d9e0fa",
+      "name": "Prepare Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        672
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/errors/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "d90df1e0-d97f-59dd-916e-4744ee9f0b2e",
+      "name": "Report Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        432,
+        672
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-14', status: 'error', trigger: 'error-branch', duration_ms: null, details: { error_id: $json.error_id, category: $json.category, retryable: $json.retryable } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "5a5906c1-c2a6-54b4-92e7-d8e3b9276d02",
+      "name": "Log Failed Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        672
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every 6 hours": {
+      "main": [
+        [
+          {
+            "node": "Start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Now": {
+      "main": [
+        [
+          {
+            "node": "Start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Refresh Risks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refresh Risks": {
+      "main": [
+        [
+          {
+            "node": "Open Risks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open Risks": {
+      "main": [
+        [
+          {
+            "node": "Heatmap",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Heatmap": {
+      "main": [
+        [
+          {
+            "node": "Assess Radar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assess Radar": {
+      "main": [
+        [
+          {
+            "node": "Critical or High?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Critical or High?": {
+      "main": [
+        [
+          {
+            "node": "Post Radar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Radar": {
+      "main": [
+        [
+          {
+            "node": "Critical?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Critical?": {
+      "main": [
+        [
+          {
+            "node": "Email Managers",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Managers": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error": {
+      "main": [
+        [
+          {
+            "node": "Log Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Cairo",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "tY8EmXd1RsR6VYej"
+  },
+  "nodeGroups": []
+}

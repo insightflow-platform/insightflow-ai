@@ -1,0 +1,449 @@
+{
+  "name": "17 - Recovery Strategy Optimizer",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "fcab5250-aaf9-527f-89ea-85918b4ea43f",
+      "name": "Called by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "insightflow-strategies",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1fc1a26-4c25-5646-b81d-5a2c9c4613bb",
+      "name": "Strategy Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        352
+      ],
+      "webhookId": "09cc3fa8-0a48-5cca-9253-be2105c9906e"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $json.body ?? $json;\nconst id = Number(b.incident_id);\nif (!Number.isInteger(id) || id <= 0) throw new Error('incident_id is required');\nreturn [{ json: { incident_id: id, via: $json.body !== undefined ? 'webhook' : 'sub', started: Date.now() } }];"
+      },
+      "id": "b5afff38-7b83-5c1b-8bc1-2ef6392c3c16",
+      "name": "Normalise",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://insightflow-api-r00z.onrender.com/incidents/{{ $json.incident_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "4bd931ae-6f80-5a84-8884-d3859294822f",
+      "name": "Get Incident",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        256
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://insightflow-api-r00z.onrender.com/incidents/{{ $('Normalise').first().json.incident_id }}/strategies/generate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "5d7d0ab6-d5b1-5c6f-b647-98d77f2bbe86",
+      "name": "Generate Strategies",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        256
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Transparent score = weighted(expected impact, cost, risk, time, feasibility); inputs and their sources come from the API.\nconst r = $json;\nconst n = $('Normalise').first().json;\nconst inc = $('Get Incident').first().json;\nconst items = (r.items || []).slice().sort((a, b) => a.rank - b.rank);\nif (!items.length) throw new Error('no strategies generated for incident ' + n.incident_id);\nconst assumed = s => Object.values(s.score_inputs || {}).filter(v => v && v.source === 'assumption').length;\nconst ranking = items.map(s => ({ strategy_id: s.strategy_id, key: s.strategy_key, title: s.title, score: s.score, rank: s.rank, action_type: s.action_type,\n  expected_gbp: s.expected_gbp, assumption_inputs: assumed(s) }));\nconst top = ranking[0];\nconst text = `Strategies for incident #${n.incident_id} (${inc.title}):\\n` + ranking.map(s => `${s.rank}. ${s.title} - score ${s.score}${s.expected_gbp != null ? ', est. GBP ' + Math.round(s.expected_gbp).toLocaleString('en-GB') : ''}`).join('\\n') +\n  `\\nWeights: ${JSON.stringify(r.weights)}. Several inputs are assumptions (see score_inputs); the top-ranked strategy still needs approval.`;\nreturn [{ json: { incident_id: n.incident_id, strategy_id: top.strategy_id, strategy_key: top.key, score: top.score, ranking, weights: r.weights, via: n.via, text, started: n.started } }];"
+      },
+      "id": "bc16bc60-b830-53cb-bff7-7b648e00aa1f",
+      "name": "Rank and Explain",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'C0000000000', text: $json.text, unfurl_links: false }) }}",
+        "options": {}
+      },
+      "id": "11575225-2c5b-562d-99f4-4e40b730a4aa",
+      "name": "Post Ranking",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1104,
+        256
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-17', status: 'success', trigger: 'webhook', duration_ms: Date.now() - $('Normalise').first().json.started, details: { incident_id: $('Rank and Explain').first().json.incident_id, top: $('Rank and Explain').first().json.strategy_key, score: $('Rank and Explain').first().json.score } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "1eb44cb4-ca8d-5573-9f5a-14bade75b39a",
+      "name": "Log Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1328,
+        256
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cf900da7-001d-5d59-9c7a-717d15f67868",
+              "leftValue": "={{ !!($('Rank and Explain').first().json.via === 'webhook') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cdd75d03-9d27-5242-ad4b-aa1e58aa6a6b",
+      "name": "Via Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1552,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($('Rank and Explain').first().json) }}",
+        "options": {}
+      },
+      "id": "65d932df-f017-5b6a-87cb-de5951845f91",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('Rank and Explain').first().json }];"
+      },
+      "id": "b14508a5-1d4d-5943-8870-33491b92239a",
+      "name": "Return Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Failed node -> /errors/report body. The API classifies it (retryable or not) and redacts secrets and PII again.\nreturn $input.all().map(it => {\n  const e = it.json.error ?? it.json;\n  const msg = typeof e === 'string' ? e : (e.message || e.description || JSON.stringify(e));\n  const code = Number(e.httpCode ?? e.status ?? e.statusCode);\n  return { json: {\n    source: 'n8n', service: 'n8n', workflow: 'WF-17',\n    operation: String((e.node && e.node.name) || e.name || 'node').slice(0, 100),\n    message: String(msg).slice(0, 1500), error_type: String(e.name || 'NodeApiError').slice(0, 100),\n    ...(code >= 100 && code <= 599 ? { status_code: code } : {}),\n    correlation_id: `n8n:${$workflow.id}:${$execution.id}`.slice(0, 80),\n    context: { execution_id: String($execution.id), handled: true },\n  } };\n});"
+      },
+      "id": "2b76ad8f-f761-5591-8473-0fbcb3a97222",
+      "name": "Prepare Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        624
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/errors/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "fe81a341-5f9e-534c-b098-3fbad240b04d",
+      "name": "Report Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        432,
+        624
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-17', status: 'error', trigger: 'error-branch', duration_ms: null, details: { error_id: $json.error_id, category: $json.category, retryable: $json.retryable } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "408bd8b2-bd24-56f4-b8c3-9ccc45fbdf39",
+      "name": "Log Failed Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        624
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'workflow_failed', message: 'The request could not be completed; the failure was reported.', correlation_id: $('Prepare Error').first().json.correlation_id }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "dc2834de-a7bf-51a3-8398-4135f004c20b",
+      "name": "Respond Failure",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        432,
+        784
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Called by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Normalise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Strategy Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalise": {
+      "main": [
+        [
+          {
+            "node": "Get Incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Incident": {
+      "main": [
+        [
+          {
+            "node": "Generate Strategies",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Strategies": {
+      "main": [
+        [
+          {
+            "node": "Rank and Explain",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rank and Explain": {
+      "main": [
+        [
+          {
+            "node": "Post Ranking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Ranking": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Run": {
+      "main": [
+        [
+          {
+            "node": "Via Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Via Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error": {
+      "main": [
+        [
+          {
+            "node": "Log Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Cairo",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "tY8EmXd1RsR6VYej"
+  },
+  "nodeGroups": []
+}

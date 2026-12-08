@@ -1,0 +1,1645 @@
+{
+  "started_at": "2026-12-05T09:31:01.845174+00:00",
+  "registry": {
+    "forecast_revenue": {
+      "candidate_version": null,
+      "promoted": false,
+      "gate": [],
+      "validation_metric": "validation_wape_pct",
+      "candidate_validation_value": 30.67,
+      "active_version": 1,
+      "outcome": "unchanged_artifact"
+    },
+    "forecast_units": {
+      "candidate_version": null,
+      "promoted": false,
+      "gate": [],
+      "validation_metric": "validation_wape_pct",
+      "candidate_validation_value": 29.76,
+      "active_version": 1,
+      "outcome": "unchanged_artifact"
+    },
+    "churn": {
+      "candidate_version": null,
+      "promoted": false,
+      "gate": [],
+      "validation_metric": "validation_auc",
+      "candidate_validation_value": 0.8011,
+      "active_version": 1,
+      "outcome": "unchanged_artifact"
+    },
+    "anomaly_detector": {
+      "candidate_version": null,
+      "outcome": "unchanged_config",
+      "active_version": 1
+    },
+    "anomaly_isoforest": {
+      "candidate_version": 1,
+      "promoted": true,
+      "gate": [
+        {
+          "check": "artifact_verified_and_features_compatible",
+          "passed": true,
+          "detail": "ok"
+        },
+        {
+          "check": "beats_active_validation_metric",
+          "passed": true,
+          "detail": "no active version: first version is accepted"
+        }
+      ],
+      "validation_metric": "validation_recall_at_budget",
+      "candidate_validation_value": 0.0664,
+      "active_version": 1,
+      "outcome": "promoted"
+    }
+  },
+  "forecast_revenue": {
+    "target": "revenue",
+    "test_pairs": 300,
+    "test_origins": [
+      "2011-08-31",
+      "2011-09-07",
+      "2011-09-14",
+      "2011-09-21",
+      "2011-09-28",
+      "2011-10-05",
+      "2011-10-12",
+      "2011-10-19",
+      "2011-10-26",
+      "2011-11-02"
+    ],
+    "train_rows": 27478,
+    "horizon_days": 35,
+    "selected_config": {
+      "objective": "reg:absoluteerror",
+      "max_depth": 3,
+      "min_child_weight": 10,
+      "eta": 0.03,
+      "rounds": 600
+    },
+    "validation_wape_pct": 30.67,
+    "configs_searched": 16,
+    "wape_pct": {
+      "xgboost": 21.6,
+      "baseline_same_weekday_last_week": 36.63,
+      "baseline_8_week_weekday_mean": 32.05,
+      "baseline_last_year_x_growth": 26.28
+    },
+    "mae": {
+      "xgboost": 10158.84,
+      "baseline_same_weekday_last_week": 17228.46
+    },
+    "total_30d_abs_pct_error": {
+      "xgboost": 7.84,
+      "baseline_same_weekday_last_week": 21.82,
+      "baseline_8_week_weekday_mean": 25.21,
+      "baseline_last_year_x_growth": 13.66
+    },
+    "interval_ratio_p10_p90": [
+      0.672,
+      1.507
+    ],
+    "shap_importance": [
+      {
+        "feature": "weekofyear",
+        "label": "Week of year",
+        "mean_abs_shap": 0.19644
+      },
+      {
+        "feature": "days_to_xmas",
+        "label": "Days to Christmas",
+        "mean_abs_shap": 0.14224
+      },
+      {
+        "feature": "dow",
+        "label": "Day of week",
+        "mean_abs_shap": 0.09167
+      },
+      {
+        "feature": "level91_ratio",
+        "label": "Last 91 days vs 28-day level",
+        "mean_abs_shap": 0.06655
+      },
+      {
+        "feature": "ly_growth",
+        "label": "Year-over-year growth",
+        "mean_abs_shap": 0.06447
+      },
+      {
+        "feature": "dow_profile_ratio",
+        "label": "Same weekday, last 8 weeks",
+        "mean_abs_shap": 0.05517
+      },
+      {
+        "feature": "ly_same_dow_ratio",
+        "label": "Same week last year",
+        "mean_abs_shap": 0.0535
+      },
+      {
+        "feature": "dom",
+        "label": "Day of month",
+        "mean_abs_shap": 0.029
+      },
+      {
+        "feature": "last_same_dow_ratio",
+        "label": "Same weekday last week",
+        "mean_abs_shap": 0.01118
+      },
+      {
+        "feature": "month",
+        "label": "Month",
+        "mean_abs_shap": 0.01094
+      },
+      {
+        "feature": "h",
+        "label": "Days ahead",
+        "mean_abs_shap": 0.00767
+      },
+      {
+        "feature": "level7_ratio",
+        "label": "Last 7 days vs 28-day level",
+        "mean_abs_shap": 0.0065
+      }
+    ],
+    "max_horizon": 56,
+    "horizons": {
+      "7": {
+        "horizon_days": 7,
+        "n_origins": 14,
+        "origins": [
+          "2011-08-31",
+          "2011-09-07",
+          "2011-09-14",
+          "2011-09-21",
+          "2011-09-28",
+          "2011-10-05",
+          "2011-10-12",
+          "2011-10-19",
+          "2011-10-26",
+          "2011-11-02",
+          "2011-11-09",
+          "2011-11-16",
+          "2011-11-23",
+          "2011-11-30"
+        ],
+        "n_pairs": 84,
+        "sufficient": true,
+        "wape_pct": {
+          "xgboost": 22.87,
+          "baseline_same_weekday_last_week": 32.2,
+          "baseline_8_week_weekday_mean": 26.86,
+          "baseline_last_year_x_growth": 24.56
+        },
+        "mae": {
+          "xgboost": 10680.79,
+          "baseline_same_weekday_last_week": 15038.17,
+          "baseline_8_week_weekday_mean": 12544.41,
+          "baseline_last_year_x_growth": 11470.82
+        },
+        "rmse": {
+          "xgboost": 14755.25,
+          "baseline_same_weekday_last_week": 20164.51,
+          "baseline_8_week_weekday_mean": 17762.22,
+          "baseline_last_year_x_growth": 16150.53
+        },
+        "total_abs_pct_error": {
+          "xgboost": 14.51,
+          "baseline_same_weekday_last_week": 17.4,
+          "baseline_8_week_weekday_mean": 16.77,
+          "baseline_last_year_x_growth": 15.6
+        },
+        "interval_ratio_p10_p90": [
+          0.714,
+          1.443
+        ],
+        "beats_all_baselines_wape": true,
+        "note": null
+      },
+      "30": {
+        "horizon_days": 30,
+        "n_origins": 10,
+        "origins": [
+          "2011-08-31",
+          "2011-09-07",
+          "2011-09-14",
+          "2011-09-21",
+          "2011-09-28",
+          "2011-10-05",
+          "2011-10-12",
+          "2011-10-19",
+          "2011-10-26",
+          "2011-11-02"
+        ],
+        "n_pairs": 260,
+        "sufficient": true,
+        "wape_pct": {
+          "xgboost": 21.69,
+          "baseline_same_weekday_last_week": 36.42,
+          "baseline_8_week_weekday_mean": 31.45,
+          "baseline_last_year_x_growth": 26.57
+        },
+        "mae": {
+          "xgboost": 10151.01,
+          "baseline_same_weekday_last_week": 17045.85,
+          "baseline_8_week_weekday_mean": 14720.07,
+          "baseline_last_year_x_growth": 12437.14
+        },
+        "rmse": {
+          "xgboost": 14482.1,
+          "baseline_same_weekday_last_week": 22485.48,
+          "baseline_8_week_weekday_mean": 19942.14,
+          "baseline_last_year_x_growth": 16824.19
+        },
+        "total_abs_pct_error": {
+          "xgboost": 7.84,
+          "baseline_same_weekday_last_week": 21.82,
+          "baseline_8_week_weekday_mean": 25.21,
+          "baseline_last_year_x_growth": 13.66
+        },
+        "interval_ratio_p10_p90": [
+          0.673,
+          1.507
+        ],
+        "beats_all_baselines_wape": true,
+        "note": null
+      },
+      "90": {
+        "horizon_days": 90,
+        "n_origins": 2,
+        "origins": [
+          "2011-08-31",
+          "2011-09-07"
+        ],
+        "n_pairs": 154,
+        "sufficient": false,
+        "wape_pct": {
+          "xgboost": 24.28,
+          "baseline_same_weekday_last_week": 43.28,
+          "baseline_8_week_weekday_mean": 43.42,
+          "baseline_last_year_x_growth": 23.82
+        },
+        "mae": {
+          "xgboost": 11334.42,
+          "baseline_same_weekday_last_week": 20202.68,
+          "baseline_8_week_weekday_mean": 20264.57,
+          "baseline_last_year_x_growth": 11116.0
+        },
+        "rmse": {
+          "xgboost": 16568.26,
+          "baseline_same_weekday_last_week": 25826.54,
+          "baseline_8_week_weekday_mean": 26076.34,
+          "baseline_last_year_x_growth": 15527.85
+        },
+        "total_abs_pct_error": {
+          "xgboost": 13.85,
+          "baseline_same_weekday_last_week": 41.09,
+          "baseline_8_week_weekday_mean": 40.33,
+          "baseline_last_year_x_growth": 4.53
+        },
+        "interval_ratio_p10_p90": [
+          0.749,
+          1.654
+        ],
+        "beats_all_baselines_wape": false,
+        "note": "only 2 rolling origin(s) have 90 observed days ahead (data ends 2011-12-08), and their 90-day windows overlap almost completely: treat this horizon's numbers as indicative, not as evidence"
+      }
+    }
+  },
+  "forecast_units": {
+    "target": "units",
+    "test_pairs": 300,
+    "test_origins": [
+      "2011-08-31",
+      "2011-09-07",
+      "2011-09-14",
+      "2011-09-21",
+      "2011-09-28",
+      "2011-10-05",
+      "2011-10-12",
+      "2011-10-19",
+      "2011-10-26",
+      "2011-11-02"
+    ],
+    "train_rows": 27478,
+    "horizon_days": 35,
+    "selected_config": {
+      "objective": "reg:absoluteerror",
+      "max_depth": 3,
+      "min_child_weight": 10,
+      "eta": 0.03,
+      "rounds": 600
+    },
+    "validation_wape_pct": 29.76,
+    "configs_searched": 16,
+    "wape_pct": {
+      "xgboost": 22.5,
+      "baseline_same_weekday_last_week": 33.15,
+      "baseline_8_week_weekday_mean": 29.29,
+      "baseline_last_year_x_growth": 31.69
+    },
+    "mae": {
+      "xgboost": 5725.1,
+      "baseline_same_weekday_last_week": 8437.01
+    },
+    "total_30d_abs_pct_error": {
+      "xgboost": 8.0,
+      "baseline_same_weekday_last_week": 15.15,
+      "baseline_8_week_weekday_mean": 22.16,
+      "baseline_last_year_x_growth": 14.8
+    },
+    "interval_ratio_p10_p90": [
+      0.626,
+      1.44
+    ],
+    "shap_importance": [
+      {
+        "feature": "weekofyear",
+        "label": "Week of year",
+        "mean_abs_shap": 0.18162
+      },
+      {
+        "feature": "days_to_xmas",
+        "label": "Days to Christmas",
+        "mean_abs_shap": 0.1282
+      },
+      {
+        "feature": "dow",
+        "label": "Day of week",
+        "mean_abs_shap": 0.11346
+      },
+      {
+        "feature": "level91_ratio",
+        "label": "Last 91 days vs 28-day level",
+        "mean_abs_shap": 0.06834
+      },
+      {
+        "feature": "ly_same_dow_ratio",
+        "label": "Same week last year",
+        "mean_abs_shap": 0.0364
+      },
+      {
+        "feature": "dom",
+        "label": "Day of month",
+        "mean_abs_shap": 0.03377
+      },
+      {
+        "feature": "ly_growth",
+        "label": "Year-over-year growth",
+        "mean_abs_shap": 0.02652
+      },
+      {
+        "feature": "dow_profile_ratio",
+        "label": "Same weekday, last 8 weeks",
+        "mean_abs_shap": 0.02456
+      },
+      {
+        "feature": "month",
+        "label": "Month",
+        "mean_abs_shap": 0.01652
+      },
+      {
+        "feature": "last_same_dow_ratio",
+        "label": "Same weekday last week",
+        "mean_abs_shap": 0.00508
+      },
+      {
+        "feature": "h",
+        "label": "Days ahead",
+        "mean_abs_shap": 0.00305
+      },
+      {
+        "feature": "level7_ratio",
+        "label": "Last 7 days vs 28-day level",
+        "mean_abs_shap": 0.00117
+      }
+    ],
+    "max_horizon": 56,
+    "horizons": {
+      "7": {
+        "horizon_days": 7,
+        "n_origins": 14,
+        "origins": [
+          "2011-08-31",
+          "2011-09-07",
+          "2011-09-14",
+          "2011-09-21",
+          "2011-09-28",
+          "2011-10-05",
+          "2011-10-12",
+          "2011-10-19",
+          "2011-10-26",
+          "2011-11-02",
+          "2011-11-09",
+          "2011-11-16",
+          "2011-11-23",
+          "2011-11-30"
+        ],
+        "n_pairs": 84,
+        "sufficient": true,
+        "wape_pct": {
+          "xgboost": 22.88,
+          "baseline_same_weekday_last_week": 29.54,
+          "baseline_8_week_weekday_mean": 25.14,
+          "baseline_last_year_x_growth": 29.09
+        },
+        "mae": {
+          "xgboost": 5772.73,
+          "baseline_same_weekday_last_week": 7452.13,
+          "baseline_8_week_weekday_mean": 6340.78,
+          "baseline_last_year_x_growth": 7338.28
+        },
+        "rmse": {
+          "xgboost": 7608.29,
+          "baseline_same_weekday_last_week": 9563.81,
+          "baseline_8_week_weekday_mean": 8373.2,
+          "baseline_last_year_x_growth": 11053.98
+        },
+        "total_abs_pct_error": {
+          "xgboost": 14.61,
+          "baseline_same_weekday_last_week": 14.52,
+          "baseline_8_week_weekday_mean": 16.32,
+          "baseline_last_year_x_growth": 14.57
+        },
+        "interval_ratio_p10_p90": [
+          0.619,
+          1.486
+        ],
+        "beats_all_baselines_wape": true,
+        "note": null
+      },
+      "30": {
+        "horizon_days": 30,
+        "n_origins": 10,
+        "origins": [
+          "2011-08-31",
+          "2011-09-07",
+          "2011-09-14",
+          "2011-09-21",
+          "2011-09-28",
+          "2011-10-05",
+          "2011-10-12",
+          "2011-10-19",
+          "2011-10-26",
+          "2011-11-02"
+        ],
+        "n_pairs": 260,
+        "sufficient": true,
+        "wape_pct": {
+          "xgboost": 22.31,
+          "baseline_same_weekday_last_week": 32.89,
+          "baseline_8_week_weekday_mean": 28.77,
+          "baseline_last_year_x_growth": 31.92
+        },
+        "mae": {
+          "xgboost": 5665.16,
+          "baseline_same_weekday_last_week": 8350.2,
+          "baseline_8_week_weekday_mean": 7305.84,
+          "baseline_last_year_x_growth": 8105.72
+        },
+        "rmse": {
+          "xgboost": 7281.88,
+          "baseline_same_weekday_last_week": 10705.01,
+          "baseline_8_week_weekday_mean": 9307.51,
+          "baseline_last_year_x_growth": 11564.52
+        },
+        "total_abs_pct_error": {
+          "xgboost": 8.0,
+          "baseline_same_weekday_last_week": 15.15,
+          "baseline_8_week_weekday_mean": 22.16,
+          "baseline_last_year_x_growth": 14.8
+        },
+        "interval_ratio_p10_p90": [
+          0.626,
+          1.416
+        ],
+        "beats_all_baselines_wape": true,
+        "note": null
+      },
+      "90": {
+        "horizon_days": 90,
+        "n_origins": 2,
+        "origins": [
+          "2011-08-31",
+          "2011-09-07"
+        ],
+        "n_pairs": 154,
+        "sufficient": false,
+        "wape_pct": {
+          "xgboost": 29.89,
+          "baseline_same_weekday_last_week": 41.25,
+          "baseline_8_week_weekday_mean": 39.0,
+          "baseline_last_year_x_growth": 29.37
+        },
+        "mae": {
+          "xgboost": 7517.86,
+          "baseline_same_weekday_last_week": 10374.58,
+          "baseline_8_week_weekday_mean": 9807.33,
+          "baseline_last_year_x_growth": 7386.55
+        },
+        "rmse": {
+          "xgboost": 9289.23,
+          "baseline_same_weekday_last_week": 13033.73,
+          "baseline_8_week_weekday_mean": 12150.58,
+          "baseline_last_year_x_growth": 10319.55
+        },
+        "total_abs_pct_error": {
+          "xgboost": 20.53,
+          "baseline_same_weekday_last_week": 38.32,
+          "baseline_8_week_weekday_mean": 35.35,
+          "baseline_last_year_x_growth": 7.74
+        },
+        "interval_ratio_p10_p90": [
+          0.735,
+          1.751
+        ],
+        "beats_all_baselines_wape": false,
+        "note": "only 2 rolling origin(s) have 90 observed days ahead (data ends 2011-12-08), and their 90-day windows overlap almost completely: treat this horizon's numbers as indicative, not as evidence"
+      }
+    }
+  },
+  "churn": {
+    "definition": "no sales invoice in the 90 days after the snapshot date",
+    "train_snapshots": [
+      "2010-03-01",
+      "2010-04-01",
+      "2010-05-01",
+      "2010-06-01",
+      "2010-07-01",
+      "2010-08-01",
+      "2010-09-01",
+      "2010-10-01",
+      "2010-11-01",
+      "2010-12-01",
+      "2011-01-01",
+      "2011-02-01"
+    ],
+    "validation_snapshots": [
+      "2011-04-01",
+      "2011-05-01"
+    ],
+    "test_snapshots": [
+      "2011-07-01",
+      "2011-08-01",
+      "2011-09-01"
+    ],
+    "rows": {
+      "train": 38823,
+      "validation": 9496,
+      "test": 15368
+    },
+    "test_churn_rate": 0.6155,
+    "selected_params": {
+      "max_depth": 3,
+      "min_child_weight": 5,
+      "eta": 0.05,
+      "subsample": 0.85,
+      "colsample_bytree": 0.8,
+      "lambda": 2.0
+    },
+    "best_iteration": 50,
+    "validation_auc": 0.8011,
+    "threshold_f1_on_validation": 0.42,
+    "test": {
+      "xgboost": {
+        "roc_auc": 0.8087,
+        "pr_auc": 0.8502,
+        "brier": 0.1725,
+        "f1_at_threshold": 0.8129,
+        "precision_at_threshold": 0.7048,
+        "recall_at_threshold": 0.96,
+        "precision_top_decile": 0.9349,
+        "lift_top_decile": 1.519
+      },
+      "baseline_team_notebook_logreg_5_rfm": {
+        "roc_auc": 0.7981,
+        "pr_auc": 0.8448,
+        "brier": 0.1769,
+        "f1_at_threshold": 0.788,
+        "precision_at_threshold": 0.7864,
+        "recall_at_threshold": 0.7896,
+        "precision_top_decile": 0.9277,
+        "lift_top_decile": 1.507
+      },
+      "baseline_logreg_all_features": {
+        "roc_auc": 0.7754,
+        "pr_auc": 0.822,
+        "brier": 0.1846,
+        "f1_at_threshold": 0.8096,
+        "precision_at_threshold": 0.7191,
+        "recall_at_threshold": 0.926,
+        "precision_top_decile": 0.9076,
+        "lift_top_decile": 1.474
+      },
+      "baseline_recency_rule": {
+        "roc_auc": 0.7661,
+        "pr_auc": 0.8278,
+        "f1_at_threshold": 0.7746,
+        "precision_at_threshold": 0.7739,
+        "recall_at_threshold": 0.7752,
+        "precision_top_decile": 0.9238,
+        "lift_top_decile": 1.501
+      }
+    },
+    "prediction_horizon": "For each customer who has bought at least once on or before the snapshot date, the model predicts the probability of placing NO sales invoice in the next 90 days (snapshot, snapshot+90]. Positive class = churned.",
+    "operating_point": {
+      "positive_class": "churned (no sales invoice in the next 90 days)",
+      "set": "out-of-time test snapshots",
+      "at_f1_threshold": {
+        "name": "f1 threshold chosen on validation",
+        "threshold": 0.42,
+        "precision": 0.7048,
+        "recall": 0.96,
+        "f1": 0.8129,
+        "confusion_matrix": {
+          "true_negative": 2106,
+          "false_positive": 3803,
+          "false_negative": 378,
+          "true_positive": 9081
+        },
+        "predicted_churn_share": 0.8384
+      },
+      "at_app_amber_threshold": {
+        "name": "app amber level",
+        "threshold": 0.55,
+        "precision": 0.7605,
+        "recall": 0.8878,
+        "f1": 0.8192,
+        "confusion_matrix": {
+          "true_negative": 3264,
+          "false_positive": 2645,
+          "false_negative": 1061,
+          "true_positive": 8398
+        },
+        "predicted_churn_share": 0.7186
+      },
+      "at_app_risk_threshold": {
+        "name": "app risk level",
+        "threshold": 0.78,
+        "precision": 0.8904,
+        "recall": 0.3025,
+        "f1": 0.4515,
+        "confusion_matrix": {
+          "true_negative": 5557,
+          "false_positive": 352,
+          "false_negative": 6598,
+          "true_positive": 2861
+        },
+        "predicted_churn_share": 0.2091
+      },
+      "baseline_predict_everyone_churns": {
+        "precision": 0.6155,
+        "recall": 1.0,
+        "f1": 0.762
+      },
+      "note": "61.5% of test customers churn, so predicting churn for everyone already gives F1 0.762; judge the model by ROC-AUC / PR-AUC / lift, and F1 only against that floor."
+    },
+    "shap_importance": [
+      {
+        "feature": "freq_180d",
+        "label": "Orders in last 180 days",
+        "mean_abs_shap": 0.27949
+      },
+      {
+        "feature": "recency_days",
+        "label": "Days since last order",
+        "mean_abs_shap": 0.15342
+      },
+      {
+        "feature": "monetary_90d",
+        "label": "Revenue in last 90 days",
+        "mean_abs_shap": 0.14145
+      },
+      {
+        "feature": "avg_gap_days",
+        "label": "Usual days between orders",
+        "mean_abs_shap": 0.13218
+      },
+      {
+        "feature": "tenure_days",
+        "label": "Customer age",
+        "mean_abs_shap": 0.12805
+      },
+      {
+        "feature": "active_months_12m",
+        "label": "Active months (last 12)",
+        "mean_abs_shap": 0.12648
+      },
+      {
+        "feature": "monetary",
+        "label": "Lifetime revenue",
+        "mean_abs_shap": 0.09634
+      },
+      {
+        "feature": "overdue_ratio",
+        "label": "Days since last order vs usual gap",
+        "mean_abs_shap": 0.09405
+      },
+      {
+        "feature": "seasonal_share",
+        "label": "Share of seasonal products",
+        "mean_abs_shap": 0.02486
+      },
+      {
+        "feature": "freq_90d",
+        "label": "Orders in last 90 days",
+        "mean_abs_shap": 0.02389
+      },
+      {
+        "feature": "cancel_ratio",
+        "label": "Cancelled value / revenue",
+        "mean_abs_shap": 0.02071
+      },
+      {
+        "feature": "avg_order_value",
+        "label": "Average order value",
+        "mean_abs_shap": 0.01003
+      },
+      {
+        "feature": "ly_window_observed",
+        "label": "Customer existed a year ago",
+        "mean_abs_shap": 0.00984
+      },
+      {
+        "feature": "trend_90d",
+        "label": "Spend trend (last 90d vs prior 90d)",
+        "mean_abs_shap": 0.00977
+      },
+      {
+        "feature": "avg_products_per_order",
+        "label": "Products per order",
+        "mean_abs_shap": 0.00753
+      },
+      {
+        "feature": "frequency",
+        "label": "Orders to date",
+        "mean_abs_shap": 0.006
+      },
+      {
+        "feature": "avg_units_per_order",
+        "label": "Units per order",
+        "mean_abs_shap": 0.00328
+      },
+      {
+        "feature": "distinct_families",
+        "label": "Product families bought",
+        "mean_abs_shap": 0.00142
+      },
+      {
+        "feature": "cancel_count",
+        "label": "Cancellations",
+        "mean_abs_shap": 0.0
+      },
+      {
+        "feature": "is_uk",
+        "label": "UK customer",
+        "mean_abs_shap": 0.0
+      },
+      {
+        "feature": "orders_same_window_ly",
+        "label": "Orders in the same 90 days last year",
+        "mean_abs_shap": 0.0
+      }
+    ],
+    "calibration": [
+      {
+        "bin": 0,
+        "mean_predicted": 0.192,
+        "observed_rate": 0.087
+      },
+      {
+        "bin": 1,
+        "mean_predicted": 0.395,
+        "observed_rate": 0.288
+      },
+      {
+        "bin": 2,
+        "mean_predicted": 0.52,
+        "observed_rate": 0.403
+      },
+      {
+        "bin": 3,
+        "mean_predicted": 0.604,
+        "observed_rate": 0.561
+      },
+      {
+        "bin": 4,
+        "mean_predicted": 0.669,
+        "observed_rate": 0.676
+      },
+      {
+        "bin": 5,
+        "mean_predicted": 0.713,
+        "observed_rate": 0.728
+      },
+      {
+        "bin": 6,
+        "mean_predicted": 0.744,
+        "observed_rate": 0.796
+      },
+      {
+        "bin": 7,
+        "mean_predicted": 0.77,
+        "observed_rate": 0.83
+      },
+      {
+        "bin": 8,
+        "mean_predicted": 0.802,
+        "observed_rate": 0.852
+      },
+      {
+        "bin": 9,
+        "mean_predicted": 0.85,
+        "observed_rate": 0.935
+      }
+    ],
+    "shap_consistency": {
+      "rows": 500,
+      "max_abs_difference": 0.0
+    }
+  },
+  "churn_scoring": {
+    "note": "candidate not promoted; app.churn_scores unchanged"
+  },
+  "anomaly_benchmark": {
+    "injected_anomalies": 360,
+    "runs": 30,
+    "factors": [
+      0.35,
+      0.5,
+      0.6,
+      1.6,
+      2.0,
+      2.6
+    ],
+    "ours": {
+      "recall": 0.2083,
+      "precision": 0.2287,
+      "false_alerts_per_100_trading_days": 1.71,
+      "recall_by_factor": {
+        "x0.35": 0.345,
+        "x0.5": 0.102,
+        "x0.6": 0.063,
+        "x1.6": 0.167,
+        "x2.0": 0.241,
+        "x2.6": 0.319
+      }
+    },
+    "plan_rule_7day_avg_20pct": {
+      "recall": 0.925,
+      "precision": 0.038,
+      "false_alerts_per_100_trading_days": 57.07,
+      "recall_by_factor": {
+        "x0.35": 0.927,
+        "x0.5": 0.898,
+        "x0.6": 0.937,
+        "x1.6": 0.894,
+        "x2.0": 0.931,
+        "x2.6": 0.957
+      }
+    },
+    "plan_rule_at_equal_false_alert_budget": {
+      "threshold_pct": 150,
+      "recall": 0.175,
+      "precision": 0.2582,
+      "false_alerts_per_100_trading_days": 1.23,
+      "recall_by_factor": {
+        "x0.35": 0.0,
+        "x0.5": 0.0,
+        "x0.6": 0.0,
+        "x1.6": 0.197,
+        "x2.0": 0.293,
+        "x2.6": 0.478
+      }
+    },
+    "tradeoff_curve": [
+      {
+        "ours_min_z": 2.0,
+        "false_alerts_per_100_trading_days": 7.62,
+        "ours_recall": 0.5139,
+        "ours_drop_recall_x0.35": 0.673,
+        "plan_threshold_pct": 85,
+        "plan_recall": 0.325,
+        "plan_drop_recall_x0.35": 0.055
+      },
+      {
+        "ours_min_z": 2.5,
+        "false_alerts_per_100_trading_days": 3.37,
+        "ours_recall": 0.3361,
+        "ours_drop_recall_x0.35": 0.473,
+        "plan_threshold_pct": 115,
+        "plan_recall": 0.2333,
+        "plan_drop_recall_x0.35": 0.0
+      },
+      {
+        "ours_min_z": 3.0,
+        "false_alerts_per_100_trading_days": 1.71,
+        "ours_recall": 0.2083,
+        "ours_drop_recall_x0.35": 0.345,
+        "plan_threshold_pct": 150,
+        "plan_recall": 0.175,
+        "plan_drop_recall_x0.35": 0.0
+      },
+      {
+        "ours_min_z": 3.5,
+        "false_alerts_per_100_trading_days": 0.75,
+        "ours_recall": 0.1361,
+        "ours_drop_recall_x0.35": 0.218,
+        "plan_threshold_pct": 185,
+        "plan_recall": 0.1194,
+        "plan_drop_recall_x0.35": 0.0
+      }
+    ]
+  },
+  "anomaly_isoforest": {
+    "protocol": {
+      "injected_anomalies": 360,
+      "runs": 30,
+      "per_run": 12,
+      "seed": 7,
+      "factors": [
+        0.35,
+        0.5,
+        0.6,
+        1.6,
+        2.0,
+        2.6
+      ],
+      "same_injections_as": "anomaly_benchmark",
+      "train_end": "2010-12-01",
+      "evaluation": "days on/after train_end with valid features",
+      "threshold_selection": "oracle best threshold per budget on the evaluation trials, for every detector"
+    },
+    "features": [
+      "r_7d",
+      "r_dow6w",
+      "r_28d",
+      "trend_7_28"
+    ],
+    "params": {
+      "n_estimators": 200,
+      "max_samples": 256,
+      "contamination": "auto",
+      "random_state": 42
+    },
+    "budgets": [
+      {
+        "budget_false_alerts_per_100_days": 1.0,
+        "existing_robust_z": {
+          "min_z": 3.9,
+          "recall": 0.0379,
+          "precision": 0.086,
+          "false_alerts_per_100_trading_days": 0.95,
+          "recall_by_factor": {
+            "x0.35": 0.114,
+            "x0.5": 0.0,
+            "x0.6": 0.0,
+            "x1.6": 0.053,
+            "x2.0": 0.031,
+            "x2.6": 0.024
+          },
+          "injected_in_eval_window": 211
+        },
+        "isolation_forest": {
+          "threshold": 0.7058,
+          "recall": 0.0237,
+          "precision": 0.0758,
+          "false_alerts_per_100_trading_days": 0.68,
+          "recall_by_factor": {
+            "x0.35": 0.057,
+            "x0.5": 0.0,
+            "x0.6": 0.0,
+            "x1.6": 0.026,
+            "x2.0": 0.0,
+            "x2.6": 0.048
+          },
+          "injected_in_eval_window": 211
+        },
+        "ensemble_rank_average": {
+          "threshold": 0.9929,
+          "recall": 0.019,
+          "precision": 0.0519,
+          "false_alerts_per_100_trading_days": 0.82,
+          "recall_by_factor": {
+            "x0.35": 0.057,
+            "x0.5": 0.0,
+            "x0.6": 0.0,
+            "x1.6": 0.026,
+            "x2.0": 0.0,
+            "x2.6": 0.024
+          },
+          "injected_in_eval_window": 211
+        }
+      },
+      {
+        "budget_false_alerts_per_100_days": 2.0,
+        "existing_robust_z": {
+          "min_z": 3.2,
+          "recall": 0.0948,
+          "precision": 0.1163,
+          "false_alerts_per_100_trading_days": 1.71,
+          "recall_by_factor": {
+            "x0.35": 0.229,
+            "x0.5": 0.037,
+            "x0.6": 0.0,
+            "x1.6": 0.079,
+            "x2.0": 0.062,
+            "x2.6": 0.143
+          },
+          "injected_in_eval_window": 211
+        },
+        "isolation_forest": {
+          "threshold": 0.6716,
+          "recall": 0.09,
+          "precision": 0.1011,
+          "false_alerts_per_100_trading_days": 1.9,
+          "recall_by_factor": {
+            "x0.35": 0.171,
+            "x0.5": 0.0,
+            "x0.6": 0.027,
+            "x1.6": 0.053,
+            "x2.0": 0.031,
+            "x2.6": 0.214
+          },
+          "injected_in_eval_window": 211
+        },
+        "ensemble_rank_average": {
+          "threshold": 0.9811,
+          "recall": 0.0995,
+          "precision": 0.1105,
+          "false_alerts_per_100_trading_days": 1.9,
+          "recall_by_factor": {
+            "x0.35": 0.2,
+            "x0.5": 0.074,
+            "x0.6": 0.0,
+            "x1.6": 0.053,
+            "x2.0": 0.031,
+            "x2.6": 0.214
+          },
+          "injected_in_eval_window": 211
+        }
+      },
+      {
+        "budget_false_alerts_per_100_days": 4.0,
+        "existing_robust_z": {
+          "min_z": 2.5,
+          "recall": 0.2559,
+          "precision": 0.141,
+          "false_alerts_per_100_trading_days": 3.69,
+          "recall_by_factor": {
+            "x0.35": 0.371,
+            "x0.5": 0.185,
+            "x0.6": 0.162,
+            "x1.6": 0.289,
+            "x2.0": 0.156,
+            "x2.6": 0.333
+          },
+          "injected_in_eval_window": 211
+        },
+        "isolation_forest": {
+          "threshold": 0.6422,
+          "recall": 0.1611,
+          "precision": 0.0914,
+          "false_alerts_per_100_trading_days": 3.79,
+          "recall_by_factor": {
+            "x0.35": 0.343,
+            "x0.5": 0.037,
+            "x0.6": 0.027,
+            "x1.6": 0.105,
+            "x2.0": 0.094,
+            "x2.6": 0.31
+          },
+          "injected_in_eval_window": 211
+        },
+        "ensemble_rank_average": {
+          "threshold": 0.9411,
+          "recall": 0.2749,
+          "precision": 0.1439,
+          "false_alerts_per_100_trading_days": 3.87,
+          "recall_by_factor": {
+            "x0.35": 0.457,
+            "x0.5": 0.222,
+            "x0.6": 0.081,
+            "x1.6": 0.263,
+            "x2.0": 0.188,
+            "x2.6": 0.405
+          },
+          "injected_in_eval_window": 211
+        }
+      },
+      {
+        "budget_false_alerts_per_100_days": 8.0,
+        "existing_robust_z": {
+          "min_z": 1.9,
+          "recall": 0.4645,
+          "precision": 0.1239,
+          "false_alerts_per_100_trading_days": 7.78,
+          "recall_by_factor": {
+            "x0.35": 0.6,
+            "x0.5": 0.333,
+            "x0.6": 0.27,
+            "x1.6": 0.447,
+            "x2.0": 0.469,
+            "x2.6": 0.619
+          },
+          "injected_in_eval_window": 211
+        },
+        "isolation_forest": {
+          "threshold": 0.6155,
+          "recall": 0.2133,
+          "precision": 0.0609,
+          "false_alerts_per_100_trading_days": 7.79,
+          "recall_by_factor": {
+            "x0.35": 0.371,
+            "x0.5": 0.148,
+            "x0.6": 0.027,
+            "x1.6": 0.158,
+            "x2.0": 0.156,
+            "x2.6": 0.381
+          },
+          "injected_in_eval_window": 211
+        },
+        "ensemble_rank_average": {
+          "threshold": 0.8774,
+          "recall": 0.4929,
+          "precision": 0.13,
+          "false_alerts_per_100_trading_days": 7.81,
+          "recall_by_factor": {
+            "x0.35": 0.714,
+            "x0.5": 0.407,
+            "x0.6": 0.189,
+            "x1.6": 0.421,
+            "x2.0": 0.469,
+            "x2.6": 0.714
+          },
+          "injected_in_eval_window": 211
+        }
+      }
+    ],
+    "mean_recall_over_budgets": {
+      "existing_robust_z": 0.2133,
+      "isolation_forest": 0.122,
+      "ensemble_rank_average": 0.2216
+    },
+    "primary": "existing_robust_z",
+    "primary_reason": "mean recall at equal false-alert budgets (1.0, 2.0, 4.0, 8.0): existing_robust_z 0.213, isolation_forest 0.122, ensemble_rank_average 0.222. Best alternative (ensemble_rank_average) differs from the existing detector by +0.008; one standard error of a recall estimate over 211 injected anomalies is 0.028, so the existing detector stays primary (the difference is within noise).",
+    "calibrated_operating_point": {
+      "calibration_seed": 11,
+      "calibration_budget": 1.7,
+      "threshold": 0.6774,
+      "on_reporting_injections": {
+        "recall": 0.0758,
+        "precision": 0.0958,
+        "false_alerts_per_100_trading_days": 1.69,
+        "recall_by_factor": {
+          "x0.35": 0.143,
+          "x0.5": 0.0,
+          "x0.6": 0.027,
+          "x1.6": 0.053,
+          "x2.0": 0.031,
+          "x2.6": 0.167
+        },
+        "injected_in_eval_window": 211
+      }
+    }
+  },
+  "anomaly_primary": {
+    "detector": "existing_robust_z",
+    "reason": "mean recall at equal false-alert budgets (1.0, 2.0, 4.0, 8.0): existing_robust_z 0.213, isolation_forest 0.122, ensemble_rank_average 0.222. Best alternative (ensemble_rank_average) differs from the existing detector by +0.008; one standard error of a recall estimate over 211 injected anomalies is 0.028, so the existing detector stays primary (the difference is within noise).",
+    "isolation_forest_available": true
+  },
+  "anomaly_backfill": {
+    "detected": 133,
+    "inserted": 0,
+    "last_complete_day": "2011-12-08"
+  },
+  "drift": {
+    "forecast_revenue": {
+      "model": "forecast_revenue",
+      "computed": true,
+      "computed_at": "2026-12-05T09:31:52.026164+00:00",
+      "version": 1,
+      "overall_status": "significant",
+      "max_psi": 3.0062,
+      "thresholds": {
+        "moderate": 0.1,
+        "significant": 0.25
+      },
+      "method": "PSI, 10 training-quantile bins",
+      "features": [
+        {
+          "feature": "level91_ratio",
+          "psi": 3.0062,
+          "status": "significant",
+          "reference_window": {
+            "n": 145,
+            "origins": "2010-03-11..2011-08-22"
+          },
+          "latest_window": {
+            "n": 90,
+            "origins": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "ly_growth",
+          "psi": 1.5234,
+          "status": "significant",
+          "reference_window": {
+            "n": 145,
+            "origins": "2010-03-11..2011-08-22"
+          },
+          "latest_window": {
+            "n": 90,
+            "origins": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "dow_profile_ratio",
+          "psi": 0.4114,
+          "status": "significant",
+          "reference_window": {
+            "n": 145,
+            "origins": "2010-03-11..2011-08-22"
+          },
+          "latest_window": {
+            "n": 90,
+            "origins": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "level7_ratio",
+          "psi": 0.3236,
+          "status": "significant",
+          "reference_window": {
+            "n": 145,
+            "origins": "2010-03-11..2011-08-22"
+          },
+          "latest_window": {
+            "n": 90,
+            "origins": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "ly_same_dow_ratio",
+          "psi": 0.3233,
+          "status": "significant",
+          "reference_window": {
+            "n": 145,
+            "origins": "2010-03-11..2011-08-22"
+          },
+          "latest_window": {
+            "n": 90,
+            "origins": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "last_same_dow_ratio",
+          "psi": 0.1406,
+          "status": "moderate",
+          "reference_window": {
+            "n": 145,
+            "origins": "2010-03-11..2011-08-22"
+          },
+          "latest_window": {
+            "n": 90,
+            "origins": "2011-08-25..2011-12-08"
+          }
+        }
+      ]
+    },
+    "forecast_units": {
+      "model": "forecast_units",
+      "computed": true,
+      "computed_at": "2026-12-05T09:32:56.218373+00:00",
+      "version": 1,
+      "overall_status": "significant",
+      "max_psi": 4.3822,
+      "thresholds": {
+        "moderate": 0.1,
+        "significant": 0.25
+      },
+      "method": "PSI, 10 training-quantile bins",
+      "features": [
+        {
+          "feature": "level91_ratio",
+          "psi": 4.3822,
+          "status": "significant",
+          "reference_window": {
+            "n": 145,
+            "origins": "2010-03-11..2011-08-22"
+          },
+          "latest_window": {
+            "n": 90,
+            "origins": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "ly_growth",
+          "psi": 1.7722,
+          "status": "significant",
+          "reference_window": {
+            "n": 145,
+            "origins": "2010-03-11..2011-08-22"
+          },
+          "latest_window": {
+            "n": 90,
+            "origins": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "dow_profile_ratio",
+          "psi": 0.4603,
+          "status": "significant",
+          "reference_window": {
+            "n": 145,
+            "origins": "2010-03-11..2011-08-22"
+          },
+          "latest_window": {
+            "n": 90,
+            "origins": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "level7_ratio",
+          "psi": 0.384,
+          "status": "significant",
+          "reference_window": {
+            "n": 145,
+            "origins": "2010-03-11..2011-08-22"
+          },
+          "latest_window": {
+            "n": 90,
+            "origins": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "ly_same_dow_ratio",
+          "psi": 0.2172,
+          "status": "moderate",
+          "reference_window": {
+            "n": 145,
+            "origins": "2010-03-11..2011-08-22"
+          },
+          "latest_window": {
+            "n": 90,
+            "origins": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "last_same_dow_ratio",
+          "psi": 0.0907,
+          "status": "stable",
+          "reference_window": {
+            "n": 145,
+            "origins": "2010-03-11..2011-08-22"
+          },
+          "latest_window": {
+            "n": 90,
+            "origins": "2011-08-25..2011-12-08"
+          }
+        }
+      ]
+    },
+    "churn": {
+      "model": "churn",
+      "computed": true,
+      "computed_at": "2026-12-05T09:33:22.137931+00:00",
+      "version": 1,
+      "overall_status": "significant",
+      "max_psi": 0.384,
+      "thresholds": {
+        "moderate": 0.1,
+        "significant": 0.25
+      },
+      "method": "PSI, 10 training-quantile bins",
+      "features": [
+        {
+          "feature": "active_months_12m",
+          "psi": 0.384,
+          "status": "significant",
+          "reference_window": {
+            "n": 73118,
+            "snapshots": "2010-03-01..2011-09-01"
+          },
+          "latest_window": {
+            "n": 5852,
+            "snapshots": "2011-12-09"
+          }
+        },
+        {
+          "feature": "recency_days",
+          "psi": 0.3522,
+          "status": "significant",
+          "reference_window": {
+            "n": 73118,
+            "snapshots": "2010-03-01..2011-09-01"
+          },
+          "latest_window": {
+            "n": 5852,
+            "snapshots": "2011-12-09"
+          }
+        },
+        {
+          "feature": "trend_90d",
+          "psi": 0.1666,
+          "status": "moderate",
+          "reference_window": {
+            "n": 73118,
+            "snapshots": "2010-03-01..2011-09-01"
+          },
+          "latest_window": {
+            "n": 5852,
+            "snapshots": "2011-12-09"
+          }
+        },
+        {
+          "feature": "avg_gap_days",
+          "psi": 0.1293,
+          "status": "moderate",
+          "reference_window": {
+            "n": 73118,
+            "snapshots": "2010-03-01..2011-09-01"
+          },
+          "latest_window": {
+            "n": 5852,
+            "snapshots": "2011-12-09"
+          }
+        },
+        {
+          "feature": "overdue_ratio",
+          "psi": 0.0824,
+          "status": "stable",
+          "reference_window": {
+            "n": 73118,
+            "snapshots": "2010-03-01..2011-09-01"
+          },
+          "latest_window": {
+            "n": 5852,
+            "snapshots": "2011-12-09"
+          }
+        },
+        {
+          "feature": "monetary_90d",
+          "psi": 0.0144,
+          "status": "stable",
+          "reference_window": {
+            "n": 73118,
+            "snapshots": "2010-03-01..2011-09-01"
+          },
+          "latest_window": {
+            "n": 5852,
+            "snapshots": "2011-12-09"
+          }
+        },
+        {
+          "feature": "freq_90d",
+          "psi": 0.0139,
+          "status": "stable",
+          "reference_window": {
+            "n": 73118,
+            "snapshots": "2010-03-01..2011-09-01"
+          },
+          "latest_window": {
+            "n": 5852,
+            "snapshots": "2011-12-09"
+          }
+        }
+      ]
+    },
+    "anomaly_isoforest": {
+      "model": "anomaly_isoforest",
+      "computed": true,
+      "computed_at": "2026-12-05T09:35:08.506566+00:00",
+      "version": 1,
+      "overall_status": "significant",
+      "max_psi": 0.3079,
+      "thresholds": {
+        "moderate": 0.1,
+        "significant": 0.25
+      },
+      "method": "PSI, 10 training-quantile bins",
+      "features": [
+        {
+          "feature": "r_dow6w",
+          "psi": 0.3079,
+          "status": "significant",
+          "reference_window": {
+            "n": 494,
+            "days": "2009-12-22..2011-08-24"
+          },
+          "latest_window": {
+            "n": 90,
+            "days": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "r_28d",
+          "psi": 0.2785,
+          "status": "significant",
+          "reference_window": {
+            "n": 494,
+            "days": "2009-12-22..2011-08-24"
+          },
+          "latest_window": {
+            "n": 90,
+            "days": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "trend_7_28",
+          "psi": 0.2608,
+          "status": "significant",
+          "reference_window": {
+            "n": 494,
+            "days": "2009-12-22..2011-08-24"
+          },
+          "latest_window": {
+            "n": 90,
+            "days": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "r_7d",
+          "psi": 0.0553,
+          "status": "stable",
+          "reference_window": {
+            "n": 494,
+            "days": "2009-12-22..2011-08-24"
+          },
+          "latest_window": {
+            "n": 90,
+            "days": "2011-08-25..2011-12-08"
+          }
+        }
+      ]
+    },
+    "anomaly_detector": {
+      "model": "anomaly_detector",
+      "computed": true,
+      "computed_at": "2026-12-05T09:33:33.697273+00:00",
+      "version": 1,
+      "overall_status": "significant",
+      "max_psi": 0.3079,
+      "thresholds": {
+        "moderate": 0.1,
+        "significant": 0.25
+      },
+      "method": "PSI, 10 training-quantile bins",
+      "features": [
+        {
+          "feature": "r_dow6w",
+          "psi": 0.3079,
+          "status": "significant",
+          "reference_window": {
+            "n": 494,
+            "days": "2009-12-22..2011-08-24"
+          },
+          "latest_window": {
+            "n": 90,
+            "days": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "r_28d",
+          "psi": 0.2785,
+          "status": "significant",
+          "reference_window": {
+            "n": 494,
+            "days": "2009-12-22..2011-08-24"
+          },
+          "latest_window": {
+            "n": 90,
+            "days": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "trend_7_28",
+          "psi": 0.2608,
+          "status": "significant",
+          "reference_window": {
+            "n": 494,
+            "days": "2009-12-22..2011-08-24"
+          },
+          "latest_window": {
+            "n": 90,
+            "days": "2011-08-25..2011-12-08"
+          }
+        },
+        {
+          "feature": "r_7d",
+          "psi": 0.0553,
+          "status": "stable",
+          "reference_window": {
+            "n": 494,
+            "days": "2009-12-22..2011-08-24"
+          },
+          "latest_window": {
+            "n": 90,
+            "days": "2011-08-25..2011-12-08"
+          }
+        }
+      ]
+    }
+  },
+  "duration_s": 261.4
+}

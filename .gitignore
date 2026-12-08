@@ -1,0 +1,20 @@
+# secrets
+.env
+.env.*
+!.env.example
+.env.local.test
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# node
+node_modules/
+frontend/dist/
+# data: the raw UCI download is re-created by data/prepare_data.py; data/cleaned is committed
+data/raw/
+# misc
+*.log
+.DS_Store
+.vscode/
+.idea/

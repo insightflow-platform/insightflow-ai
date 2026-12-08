@@ -1,0 +1,294 @@
+{
+  "model": "forecast_units",
+  "version": "202612041347",
+  "target": "units",
+  "trained_through": "2011-12-08",
+  "train_rows": 32238,
+  "features": [
+    "h",
+    "dow",
+    "dom",
+    "month",
+    "weekofyear",
+    "days_to_xmas",
+    "level7_ratio",
+    "level91_ratio",
+    "dow_profile_ratio",
+    "last_same_dow_ratio",
+    "ly_same_dow_ratio",
+    "ly_growth"
+  ],
+  "params": {
+    "subsample": 0.85,
+    "colsample_bytree": 0.85,
+    "lambda": 2.0,
+    "seed": 42,
+    "nthread": 4,
+    "objective": "reg:absoluteerror",
+    "max_depth": 3,
+    "min_child_weight": 10,
+    "eta": 0.03,
+    "rounds": 600
+  },
+  "evaluation": {
+    "target": "units",
+    "test_pairs": 300,
+    "test_origins": [
+      "2011-08-31",
+      "2011-09-07",
+      "2011-09-14",
+      "2011-09-21",
+      "2011-09-28",
+      "2011-10-05",
+      "2011-10-12",
+      "2011-10-19",
+      "2011-10-26",
+      "2011-11-02"
+    ],
+    "train_rows": 27478,
+    "horizon_days": 35,
+    "selected_config": {
+      "objective": "reg:absoluteerror",
+      "max_depth": 3,
+      "min_child_weight": 10,
+      "eta": 0.03,
+      "rounds": 600
+    },
+    "validation_wape_pct": 29.76,
+    "configs_searched": 16,
+    "wape_pct": {
+      "xgboost": 22.5,
+      "baseline_same_weekday_last_week": 33.15,
+      "baseline_8_week_weekday_mean": 29.29,
+      "baseline_last_year_x_growth": 31.69
+    },
+    "mae": {
+      "xgboost": 5725.1,
+      "baseline_same_weekday_last_week": 8437.01
+    },
+    "total_30d_abs_pct_error": {
+      "xgboost": 8.0,
+      "baseline_same_weekday_last_week": 15.15,
+      "baseline_8_week_weekday_mean": 22.16,
+      "baseline_last_year_x_growth": 14.8
+    },
+    "interval_ratio_p10_p90": [
+      0.626,
+      1.44
+    ],
+    "backtest_series": [
+      {
+        "date": "2011-11-03",
+        "actual": 33459.0,
+        "predicted": 28075.26
+      },
+      {
+        "date": "2011-11-04",
+        "actual": 35119.0,
+        "predicted": 26501.03
+      },
+      {
+        "date": "2011-11-06",
+        "actual": 23055.0,
+        "predicted": 18322.54
+      },
+      {
+        "date": "2011-11-07",
+        "actual": 31282.0,
+        "predicted": 28340.11
+      },
+      {
+        "date": "2011-11-08",
+        "actual": 26319.0,
+        "predicted": 31190.68
+      },
+      {
+        "date": "2011-11-09",
+        "actual": 36927.0,
+        "predicted": 31538.46
+      },
+      {
+        "date": "2011-11-10",
+        "actual": 38058.0,
+        "predicted": 28532.03
+      },
+      {
+        "date": "2011-11-11",
+        "actual": 28924.0,
+        "predicted": 26484.13
+      },
+      {
+        "date": "2011-11-13",
+        "actual": 20684.0,
+        "predicted": 15961.22
+      },
+      {
+        "date": "2011-11-14",
+        "actual": 47210.0,
+        "predicted": 29911.71
+      },
+      {
+        "date": "2011-11-15",
+        "actual": 30294.0,
+        "predicted": 33126.95
+      },
+      {
+        "date": "2011-11-16",
+        "actual": 32930.0,
+        "predicted": 33874.22
+      },
+      {
+        "date": "2011-11-17",
+        "actual": 31479.0,
+        "predicted": 29159.57
+      },
+      {
+        "date": "2011-11-18",
+        "actual": 23880.0,
+        "predicted": 21279.31
+      },
+      {
+        "date": "2011-11-20",
+        "actual": 19096.0,
+        "predicted": 16036.12
+      },
+      {
+        "date": "2011-11-21",
+        "actual": 25686.0,
+        "predicted": 23828.7
+      },
+      {
+        "date": "2011-11-22",
+        "actual": 33654.0,
+        "predicted": 26422.7
+      },
+      {
+        "date": "2011-11-23",
+        "actual": 39280.0,
+        "predicted": 27138.96
+      },
+      {
+        "date": "2011-11-24",
+        "actual": 26365.0,
+        "predicted": 28068.23
+      },
+      {
+        "date": "2011-11-25",
+        "actual": 18897.0,
+        "predicted": 21131.69
+      },
+      {
+        "date": "2011-11-27",
+        "actual": 10921.0,
+        "predicted": 13746.05
+      },
+      {
+        "date": "2011-11-28",
+        "actual": 29311.0,
+        "predicted": 22600.0
+      },
+      {
+        "date": "2011-11-29",
+        "actual": 30782.0,
+        "predicted": 25731.83
+      },
+      {
+        "date": "2011-11-30",
+        "actual": 28324.0,
+        "predicted": 25190.99
+      },
+      {
+        "date": "2011-12-01",
+        "actual": 26979.0,
+        "predicted": 30552.6
+      },
+      {
+        "date": "2011-12-02",
+        "actual": 28671.0,
+        "predicted": 22424.54
+      },
+      {
+        "date": "2011-12-04",
+        "actual": 12283.0,
+        "predicted": 13337.35
+      },
+      {
+        "date": "2011-12-05",
+        "actual": 43674.0,
+        "predicted": 20028.74
+      },
+      {
+        "date": "2011-12-06",
+        "actual": 30346.0,
+        "predicted": 22682.16
+      },
+      {
+        "date": "2011-12-07",
+        "actual": 41766.0,
+        "predicted": 22643.96
+      }
+    ],
+    "shap_importance": [
+      {
+        "feature": "weekofyear",
+        "label": "Week of year",
+        "mean_abs_shap": 0.18162
+      },
+      {
+        "feature": "days_to_xmas",
+        "label": "Days to Christmas",
+        "mean_abs_shap": 0.1282
+      },
+      {
+        "feature": "dow",
+        "label": "Day of week",
+        "mean_abs_shap": 0.11346
+      },
+      {
+        "feature": "level91_ratio",
+        "label": "Last 91 days vs 28-day level",
+        "mean_abs_shap": 0.06834
+      },
+      {
+        "feature": "ly_same_dow_ratio",
+        "label": "Same week last year",
+        "mean_abs_shap": 0.0364
+      },
+      {
+        "feature": "dom",
+        "label": "Day of month",
+        "mean_abs_shap": 0.03377
+      },
+      {
+        "feature": "ly_growth",
+        "label": "Year-over-year growth",
+        "mean_abs_shap": 0.02652
+      },
+      {
+        "feature": "dow_profile_ratio",
+        "label": "Same weekday, last 8 weeks",
+        "mean_abs_shap": 0.02456
+      },
+      {
+        "feature": "month",
+        "label": "Month",
+        "mean_abs_shap": 0.01652
+      },
+      {
+        "feature": "last_same_dow_ratio",
+        "label": "Same weekday last week",
+        "mean_abs_shap": 0.00508
+      },
+      {
+        "feature": "h",
+        "label": "Days ahead",
+        "mean_abs_shap": 0.00305
+      },
+      {
+        "feature": "level7_ratio",
+        "label": "Last 7 days vs 28-day level",
+        "mean_abs_shap": 0.00117
+      }
+    ]
+  }
+}

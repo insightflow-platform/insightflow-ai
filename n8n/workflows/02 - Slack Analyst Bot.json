@@ -1,0 +1,339 @@
+{
+  "name": "02 - Slack Analyst Bot",
+  "nodes": [
+    {
+      "parameters": {
+        "trigger": [
+          "app_mention"
+        ],
+        "watchWorkspace": true,
+        "options": {}
+      },
+      "id": "e8ba8b0d-6ede-5ccd-892e-6246089f42f2",
+      "name": "Slack Mention",
+      "type": "n8n-nodes-base.slackTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        304
+      ],
+      "webhookId": "5e8db1b4-1ca1-5ff6-984e-82caee7eea82"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Slack event -> question + stable ids. One Slack thread = one conversation (memory).\nconst e = $json.event ?? $json;\nconst question = String(e.text ?? '').replace(/<@[A-Z0-9]+>/g, '').trim();\nconst thread = e.thread_ts ?? e.ts;\nreturn [{ json: {\n  question,\n  channel_id: e.channel,\n  thread_ts: thread,\n  user_id: `slack:${e.team ?? $json.team_id ?? 'T'}:${e.user}`,\n  session_id: `slack:${e.channel}:${thread}`,\n  request_id: `slack_${String(e.event_ts ?? e.ts).replace('.', '_')}`,\n  started: Date.now(),\n} }];"
+      },
+      "id": "e1cf0ac8-0c19-5304-a387-47aab5dcc578",
+      "name": "Parse Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "98a23927-a979-593d-a46e-8c9e843f3fe2",
+              "leftValue": "={{ $json.question.length }}",
+              "rightValue": 1,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4698533f-e07c-5b5c-89ae-e091deee81d3",
+      "name": "Has Question?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/chat",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-User-Id",
+              "value": "={{ $json.user_id }}"
+            },
+            {
+              "name": "X-Session-Id",
+              "value": "={{ $json.session_id }}"
+            },
+            {
+              "name": "X-Channel",
+              "value": "slack"
+            },
+            {
+              "name": "X-Request-Id",
+              "value": "={{ $json.request_id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ question: $json.question }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "f4147b9b-a919-594d-bbee-b97a255347c1",
+      "name": "Ask InsightFlow",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        224
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Response contract -> Slack Block Kit (answer, chart image, period + request id).\nconst r = $json;\nconst ctx = $('Parse Message').first().json;\nconst ok = !r.error;\nconst answer = ok ? (r.answer || 'No answer.') : 'Sorry, the analyst service is unavailable right now. Please try again.';\nconst blocks = [{ type: 'section', text: { type: 'mrkdwn', text: answer.slice(0, 2900) } }];\nif (ok && r.chart_url) blocks.push({ type: 'image', image_url: r.chart_url, alt_text: 'chart' });\nconst meta = [];\nif (ok && r.data_period) meta.push(`Data period: ${r.data_period.start} to ${r.data_period.end}`);\nif (ok && r.status === 'blocked') meta.push(':shield: blocked and logged');\nmeta.push(`request ${ctx.request_id}`);\nblocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: meta.join(' · ') }] });\nreturn [{ json: { channel: ctx.channel_id, thread_ts: ctx.thread_ts, text: answer.slice(0, 300), blocks, ok, started: ctx.started } }];"
+      },
+      "id": "54e5a0fc-afb1-563a-93a3-08b22689088c",
+      "name": "Format Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $json.channel, text: $json.text, blocks: $json.blocks, thread_ts: $json.thread_ts, unfurl_links: false }) }}",
+        "options": {}
+      },
+      "id": "47ee7547-2e29-5bf2-ae47-97541d6fe1e6",
+      "name": "Reply in Thread",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1104,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-02', status: $('Format Reply').first().json.ok ? 'success' : 'error', trigger: 'slack', duration_ms: Date.now() - $('Format Reply').first().json.started, details: {} }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "91c245f5-10b3-53e0-85fb-9a5ec8ff720d",
+      "name": "Log Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1328,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Failed node -> /errors/report body. The API classifies it (retryable or not) and redacts secrets and PII again.\nreturn $input.all().map(it => {\n  const e = it.json.error ?? it.json;\n  const msg = typeof e === 'string' ? e : (e.message || e.description || JSON.stringify(e));\n  const code = Number(e.httpCode ?? e.status ?? e.statusCode);\n  return { json: {\n    source: 'n8n', service: 'n8n', workflow: 'WF-02',\n    operation: String((e.node && e.node.name) || e.name || 'node').slice(0, 100),\n    message: String(msg).slice(0, 1500), error_type: String(e.name || 'NodeApiError').slice(0, 100),\n    ...(code >= 100 && code <= 599 ? { status_code: code } : {}),\n    correlation_id: `n8n:${$workflow.id}:${$execution.id}`.slice(0, 80),\n    context: { execution_id: String($execution.id), handled: true },\n  } };\n});"
+      },
+      "id": "707c7127-c5d4-537b-b529-e2ddf925f038",
+      "name": "Prepare Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/errors/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "8331c6b6-e117-5ac3-a0eb-dca4edefa538",
+      "name": "Report Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        432,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-02', status: 'error', trigger: 'error-branch', duration_ms: null, details: { error_id: $json.error_id, category: $json.category, retryable: $json.retryable } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "b9030f5b-9149-52f3-a044-2e3ba7428b96",
+      "name": "Log Failed Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        560
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Slack Mention": {
+      "main": [
+        [
+          {
+            "node": "Parse Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Message": {
+      "main": [
+        [
+          {
+            "node": "Has Question?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Question?": {
+      "main": [
+        [
+          {
+            "node": "Ask InsightFlow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask InsightFlow": {
+      "main": [
+        [
+          {
+            "node": "Format Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Reply",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Reply": {
+      "main": [
+        [
+          {
+            "node": "Reply in Thread",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply in Thread": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error": {
+      "main": [
+        [
+          {
+            "node": "Log Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Cairo",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "tY8EmXd1RsR6VYej"
+  },
+  "nodeGroups": []
+}

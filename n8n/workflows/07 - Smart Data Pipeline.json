@@ -1,0 +1,1024 @@
+{
+  "name": "07 - Smart Data Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "insightflow-ingest",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "dfd3b868-af93-55bf-b67a-3bcf78c72176",
+      "name": "Ingest Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        208
+      ],
+      "webhookId": "92ecb261-22d1-539a-abd7-c1b105269b53"
+    },
+    {
+      "parameters": {
+        "jsCode": "// body: { file_url, source_name?, filename? }. Only http(s) URLs are fetched.\nconst b = $json.body ?? $json;\nconst url = String(b.file_url ?? '');\nif (!/^https?:\\/\\//i.test(url)) throw new Error('file_url must be an http(s) URL (CSV or XLSX, e.g. a Google Sheets export link)');\nreturn [{ json: { file_url: url, source_name: String(b.source_name ?? 'n8n pipeline').slice(0, 80),\n  filename: String(b.filename ?? url.split('?')[0].split('/').pop() ?? 'upload.csv').slice(0, 120), started: Date.now() } }];"
+      },
+      "id": "ba1c91e1-c931-5bf1-a4ed-4bd7db72be50",
+      "name": "Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.file_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "ea4ea744-ec65-561e-a9cb-14389108438f",
+      "name": "Download File",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/data/upload",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "source_name",
+              "value": "={{ $('Context').first().json.source_name }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "dbb72de5-a9b5-5e8a-83bd-2dc6d456f6cd",
+      "name": "Upload to Staging",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Staging result -> routing facts. Auto-approve only a clean, balanced batch; everything else needs a human.\nconst b = $json;\nconst rec = b.reconciliation || {};\nconst score = Number(b.quality_score ?? 0);\nconst rejected = Number(rec.rejected ?? 0), dup = Number(rec.duplicate ?? 0), pending = Number(rec.pending ?? 0);\nreturn [{ json: { batch_id: b.id, status: b.status, replay: !!b.idempotent_replay, quality_score: score, balanced: !!rec.balanced,\n  counts: rec, rejected, duplicate: dup, pending, filename: b.filename,\n  actionable: b.status === 'awaiting_approval', auto: b.status === 'awaiting_approval' && !!rec.balanced && score >= 98 && rejected === 0,\n  started: $('Context').first().json.started } }];"
+      },
+      "id": "eb810fd5-4d50-5288-8abb-22fa32e087a2",
+      "name": "Assess Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "2639314f-a65c-52cb-908a-4f6507d0e9ce",
+      "name": "Respond Intake",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1104,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2e3ec04c-b4d1-5f52-af4d-a67408187426",
+              "leftValue": "={{ !!($json.actionable) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "628ff327-6844-509c-97a6-dc98dba2e300",
+      "name": "Awaiting Approval?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1328,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ba51d22e-4a96-54a4-8776-9ce8fb163c5e",
+              "leftValue": "={{ !!($json.auto) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d0fedbd9-95be-5757-b839-0f94607967c9",
+      "name": "Auto Approve?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1552,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'C0000000000', text: 'Data batch ' + $json.batch_id + ' needs review: quality ' + $json.quality_score + '/100, ' + $json.rejected + ' quarantined, ' + $json.duplicate + ' duplicates, ' + $json.pending + ' ready. Resume: POST ' + $execution.resumeUrl + '/decision with header X-InsightFlow-Secret and body {\"decision\":\"approve\"|\"reject\",\"approver\":\"<name>\"}. Deadline 48 h.', unfurl_links: false }) }}",
+        "options": {}
+      },
+      "id": "d27042c3-486a-5417-bebb-a1f4301fe10a",
+      "name": "Ask Reviewer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        304
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "limitWaitTime": true,
+        "resumeAmount": 48,
+        "options": {
+          "webhookSuffix": "decision"
+        }
+      },
+      "id": "d003b412-e9ca-5386-bf00-f49eaec15108",
+      "name": "Wait for Reviewer",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1984,
+        304
+      ],
+      "webhookId": "d5ddb19f-637e-5e26-8937-d92f51f322d8"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $json.body ?? {};\nconst d = String(r.decision ?? 'timeout').toLowerCase();\nconst base = $('Assess Batch').first().json;\nreturn [{ json: { ...base, auto: false, decision: ['approve', 'reject'].includes(d) ? d : 'timeout', approver: String(r.approver ?? 'unknown').slice(0, 100) } }];"
+      },
+      "id": "570ca1ee-dade-5ad9-a6d0-7d1f4c572b32",
+      "name": "Read Decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2208,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c85c3a44-92f1-5135-ad01-2bd70b764e2b",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "approve",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "approve"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "0fb586f1-bb88-5905-8377-8c231c7d87a5",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "reject",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reject"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "timeout"
+        }
+      },
+      "id": "9c7dea15-c3ff-59b7-9182-241864e21e2d",
+      "name": "Decision?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2432,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://insightflow-api-r00z.onrender.com/data/batches/{{ $json.batch_id }}/approve",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-User-Id",
+              "value": "={{ $json.auto ? 'n8n-auto' : $json.approver }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ min_quality_score: $json.auto ? 98 : null, note: $json.auto ? 'auto-approved by WF-07 (score >= 98, balanced, nothing quarantined)' : 'approved by ' + $json.approver }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "4c423a35-e377-57ac-9a2c-9e5561f73a3e",
+      "name": "Approve Batch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        128
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://insightflow-api-r00z.onrender.com/data/batches/{{ $json.batch_id }}/reject",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-User-Id",
+              "value": "={{ $json.approver }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ reason: $json.decision === 'reject' ? 'rejected by ' + $json.approver : 'no decision before the deadline' }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "94c1f829-d53e-54c6-b2f9-6364b40465f6",
+      "name": "Reject Batch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        432
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const a = $('Assess Batch').first().json;\nconst r = $json;\nconst state = r.status ?? a.status;\nconst ok = state === 'approved' || !a.actionable;\nreturn [{ json: { batch_id: a.batch_id, state, ok, quality_score: a.quality_score, counts: a.counts, replay: a.replay,\n  text: `Data batch ${a.batch_id} (${a.filename || 'file'}): ${state}. Quality ${a.quality_score}/100, quarantined ${a.rejected}, duplicates ${a.duplicate}.` +\n        (r.core_load ? ' Core load: ' + r.core_load.status + ' (approved rows stay in staging).' : ''), started: a.started } }];"
+      },
+      "id": "83582ac7-b759-5ab9-97e7-9336afdc23aa",
+      "name": "Summarise",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2864,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'C0000000000', text: $json.text, unfurl_links: false }) }}",
+        "options": {}
+      },
+      "id": "81d9de84-d144-5695-bd0c-6b1a743c719e",
+      "name": "Notify Result",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3088,
+        304
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-07', status: $('Summarise').first().json.ok ? 'success' : 'error', trigger: 'webhook', duration_ms: Date.now() - $('Context').first().json.started, details: { batch_id: $('Summarise').first().json.batch_id, state: $('Summarise').first().json.state, quality_score: $('Summarise').first().json.quality_score } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "438e48f5-7d8f-5bf0-9200-4f0aad26b486",
+      "name": "Log Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3312,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-07', status: 'skipped', trigger: 'webhook', duration_ms: null, details: { batch_id: $json.batch_id, status: $json.status, replay: $json.replay } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "7023269a-7a18-561e-be35-2405283c7d97",
+      "name": "Log Skipped",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1552,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 */6 * * *"
+            }
+          ]
+        }
+      },
+      "id": "809267a9-db4b-55ef-8b0c-b187d51e14d4",
+      "name": "Every 6 hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/data/batches",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "awaiting_approval"
+            },
+            {
+              "name": "limit",
+              "value": "50"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "aa520052-a545-56ae-86f2-4efe78635b1b",
+      "name": "List Awaiting Batches",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        704
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Batches waiting for a reviewer for more than 6 hours.\nconst cutoff = Date.now() - 6 * 3600 * 1000;\nconst stale = ($json.items || []).filter(x => new Date(x.updated_at || x.created_at).getTime() < cutoff);\nreturn [{ json: { stale: stale.length, ids: stale.map(x => x.id),\n  text: `${stale.length} data batch(es) are waiting for approval for more than 6 h: ${stale.map(x => '#' + x.id + ' (q ' + x.quality_score + ')').join(', ')}` } }];"
+      },
+      "id": "ec357400-c533-58bd-b333-808efe22b358",
+      "name": "Find Stale Batches",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "01eafa77-5f6b-5307-86ad-d305edb13708",
+              "leftValue": "={{ !!($json.stale > 0) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "793e48f3-f758-56ae-9f15-a6628df77568",
+      "name": "Any Stale?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'C0000000000', text: $json.text, unfurl_links: false }) }}",
+        "options": {}
+      },
+      "id": "9cb3d950-91d3-58eb-80e9-8251f34ef0fd",
+      "name": "Remind Reviewers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        640
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-07', status: 'success', trigger: 'schedule', duration_ms: null, details: { stale: $('Find Stale Batches').first().json.stale } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "7fe2ef23-10b8-521b-a139-b8ce012127f5",
+      "name": "Log Reminder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1104,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Failed node -> /errors/report body. The API classifies it (retryable or not) and redacts secrets and PII again.\nreturn $input.all().map(it => {\n  const e = it.json.error ?? it.json;\n  const msg = typeof e === 'string' ? e : (e.message || e.description || JSON.stringify(e));\n  const code = Number(e.httpCode ?? e.status ?? e.statusCode);\n  return { json: {\n    source: 'n8n', service: 'n8n', workflow: 'WF-07',\n    operation: String((e.node && e.node.name) || e.name || 'node').slice(0, 100),\n    message: String(msg).slice(0, 1500), error_type: String(e.name || 'NodeApiError').slice(0, 100),\n    ...(code >= 100 && code <= 599 ? { status_code: code } : {}),\n    correlation_id: `n8n:${$workflow.id}:${$execution.id}`.slice(0, 80),\n    context: { execution_id: String($execution.id), handled: true },\n  } };\n});"
+      },
+      "id": "c925c848-537b-5cfe-81d0-646dc1f08f51",
+      "name": "Prepare Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/errors/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "34139139-3519-556f-8482-803aedfbbec9",
+      "name": "Report Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        432,
+        960
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-07', status: 'error', trigger: 'error-branch', duration_ms: null, details: { error_id: $json.error_id, category: $json.category, retryable: $json.retryable } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "ea5c5a65-8ad6-54d9-8a3d-6a741fe9cce3",
+      "name": "Log Failed Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        960
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'workflow_failed', message: 'The request could not be completed; the failure was reported.', correlation_id: $('Prepare Error').first().json.correlation_id }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "ffd2d5f1-43f7-571e-a161-9aded91e23f0",
+      "name": "Respond Failure",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        432,
+        1120
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Ingest Webhook": {
+      "main": [
+        [
+          {
+            "node": "Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Context": {
+      "main": [
+        [
+          {
+            "node": "Download File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download File": {
+      "main": [
+        [
+          {
+            "node": "Upload to Staging",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload to Staging": {
+      "main": [
+        [
+          {
+            "node": "Assess Batch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assess Batch": {
+      "main": [
+        [
+          {
+            "node": "Respond Intake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond Intake": {
+      "main": [
+        [
+          {
+            "node": "Awaiting Approval?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Awaiting Approval?": {
+      "main": [
+        [
+          {
+            "node": "Auto Approve?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Auto Approve?": {
+      "main": [
+        [
+          {
+            "node": "Approve Batch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask Reviewer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Reviewer": {
+      "main": [
+        [
+          {
+            "node": "Wait for Reviewer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Reviewer": {
+      "main": [
+        [
+          {
+            "node": "Read Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Decision": {
+      "main": [
+        [
+          {
+            "node": "Decision?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision?": {
+      "main": [
+        [
+          {
+            "node": "Approve Batch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject Batch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approve Batch": {
+      "main": [
+        [
+          {
+            "node": "Summarise",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reject Batch": {
+      "main": [
+        [
+          {
+            "node": "Summarise",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise": {
+      "main": [
+        [
+          {
+            "node": "Notify Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Result": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 6 hours": {
+      "main": [
+        [
+          {
+            "node": "List Awaiting Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Awaiting Batches": {
+      "main": [
+        [
+          {
+            "node": "Find Stale Batches",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find Stale Batches": {
+      "main": [
+        [
+          {
+            "node": "Any Stale?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any Stale?": {
+      "main": [
+        [
+          {
+            "node": "Remind Reviewers",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remind Reviewers": {
+      "main": [
+        [
+          {
+            "node": "Log Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error": {
+      "main": [
+        [
+          {
+            "node": "Log Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Cairo",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "tY8EmXd1RsR6VYej"
+  },
+  "nodeGroups": []
+}

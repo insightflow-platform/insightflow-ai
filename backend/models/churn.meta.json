@@ -1,0 +1,281 @@
+{
+  "model": "churn",
+  "version": "202612041347",
+  "features": [
+    "recency_days",
+    "tenure_days",
+    "frequency",
+    "freq_90d",
+    "freq_180d",
+    "monetary",
+    "monetary_90d",
+    "avg_order_value",
+    "avg_units_per_order",
+    "avg_products_per_order",
+    "avg_gap_days",
+    "overdue_ratio",
+    "trend_90d",
+    "active_months_12m",
+    "cancel_count",
+    "cancel_ratio",
+    "distinct_families",
+    "seasonal_share",
+    "is_uk",
+    "orders_same_window_ly",
+    "ly_window_observed"
+  ],
+  "trained_snapshots": [
+    "2010-03-01",
+    "2011-09-01"
+  ],
+  "train_rows": 73118,
+  "threshold": 0.4200000000000002,
+  "params": {
+    "max_depth": 3,
+    "min_child_weight": 5,
+    "eta": 0.05,
+    "subsample": 0.85,
+    "colsample_bytree": 0.8,
+    "lambda": 2.0
+  },
+  "rounds": 50,
+  "evaluation": {
+    "definition": "no sales invoice in the 90 days after the snapshot date",
+    "train_snapshots": [
+      "2010-03-01",
+      "2010-04-01",
+      "2010-05-01",
+      "2010-06-01",
+      "2010-07-01",
+      "2010-08-01",
+      "2010-09-01",
+      "2010-10-01",
+      "2010-11-01",
+      "2010-12-01",
+      "2011-01-01",
+      "2011-02-01"
+    ],
+    "validation_snapshots": [
+      "2011-04-01",
+      "2011-05-01"
+    ],
+    "test_snapshots": [
+      "2011-07-01",
+      "2011-08-01",
+      "2011-09-01"
+    ],
+    "rows": {
+      "train": 38823,
+      "validation": 9496,
+      "test": 15368
+    },
+    "test_churn_rate": 0.6155,
+    "selected_params": {
+      "max_depth": 3,
+      "min_child_weight": 5,
+      "eta": 0.05,
+      "subsample": 0.85,
+      "colsample_bytree": 0.8,
+      "lambda": 2.0
+    },
+    "best_iteration": 50,
+    "validation_auc": 0.8011,
+    "threshold_f1_on_validation": 0.42,
+    "test": {
+      "xgboost": {
+        "roc_auc": 0.8087,
+        "pr_auc": 0.8502,
+        "brier": 0.1725,
+        "f1_at_threshold": 0.8129,
+        "precision_top_decile": 0.9349,
+        "lift_top_decile": 1.519
+      },
+      "baseline_team_notebook_logreg_5_rfm": {
+        "roc_auc": 0.7981,
+        "pr_auc": 0.8448,
+        "brier": 0.1769,
+        "f1_at_threshold": 0.788,
+        "precision_top_decile": 0.9277,
+        "lift_top_decile": 1.507
+      },
+      "baseline_logreg_all_features": {
+        "roc_auc": 0.7754,
+        "pr_auc": 0.822,
+        "brier": 0.1846,
+        "f1_at_threshold": 0.8096,
+        "precision_top_decile": 0.9076,
+        "lift_top_decile": 1.474
+      },
+      "baseline_recency_rule": {
+        "roc_auc": 0.7661,
+        "pr_auc": 0.8278,
+        "f1_at_threshold": 0.7746,
+        "precision_top_decile": 0.9238,
+        "lift_top_decile": 1.501
+      }
+    },
+    "shap_importance": [
+      {
+        "feature": "freq_180d",
+        "label": "Orders in last 180 days",
+        "mean_abs_shap": 0.27949
+      },
+      {
+        "feature": "recency_days",
+        "label": "Days since last order",
+        "mean_abs_shap": 0.15342
+      },
+      {
+        "feature": "monetary_90d",
+        "label": "Revenue in last 90 days",
+        "mean_abs_shap": 0.14145
+      },
+      {
+        "feature": "avg_gap_days",
+        "label": "Usual days between orders",
+        "mean_abs_shap": 0.13218
+      },
+      {
+        "feature": "tenure_days",
+        "label": "Customer age",
+        "mean_abs_shap": 0.12805
+      },
+      {
+        "feature": "active_months_12m",
+        "label": "Active months (last 12)",
+        "mean_abs_shap": 0.12648
+      },
+      {
+        "feature": "monetary",
+        "label": "Lifetime revenue",
+        "mean_abs_shap": 0.09634
+      },
+      {
+        "feature": "overdue_ratio",
+        "label": "Days since last order vs usual gap",
+        "mean_abs_shap": 0.09405
+      },
+      {
+        "feature": "seasonal_share",
+        "label": "Share of seasonal products",
+        "mean_abs_shap": 0.02486
+      },
+      {
+        "feature": "freq_90d",
+        "label": "Orders in last 90 days",
+        "mean_abs_shap": 0.02389
+      },
+      {
+        "feature": "cancel_ratio",
+        "label": "Cancelled value / revenue",
+        "mean_abs_shap": 0.02071
+      },
+      {
+        "feature": "avg_order_value",
+        "label": "Average order value",
+        "mean_abs_shap": 0.01003
+      },
+      {
+        "feature": "ly_window_observed",
+        "label": "Customer existed a year ago",
+        "mean_abs_shap": 0.00984
+      },
+      {
+        "feature": "trend_90d",
+        "label": "Spend trend (last 90d vs prior 90d)",
+        "mean_abs_shap": 0.00977
+      },
+      {
+        "feature": "avg_products_per_order",
+        "label": "Products per order",
+        "mean_abs_shap": 0.00753
+      },
+      {
+        "feature": "frequency",
+        "label": "Orders to date",
+        "mean_abs_shap": 0.006
+      },
+      {
+        "feature": "avg_units_per_order",
+        "label": "Units per order",
+        "mean_abs_shap": 0.00328
+      },
+      {
+        "feature": "distinct_families",
+        "label": "Product families bought",
+        "mean_abs_shap": 0.00142
+      },
+      {
+        "feature": "cancel_count",
+        "label": "Cancellations",
+        "mean_abs_shap": 0.0
+      },
+      {
+        "feature": "is_uk",
+        "label": "UK customer",
+        "mean_abs_shap": 0.0
+      },
+      {
+        "feature": "orders_same_window_ly",
+        "label": "Orders in the same 90 days last year",
+        "mean_abs_shap": 0.0
+      }
+    ],
+    "calibration": [
+      {
+        "bin": 0,
+        "mean_predicted": 0.192,
+        "observed_rate": 0.087
+      },
+      {
+        "bin": 1,
+        "mean_predicted": 0.395,
+        "observed_rate": 0.288
+      },
+      {
+        "bin": 2,
+        "mean_predicted": 0.52,
+        "observed_rate": 0.403
+      },
+      {
+        "bin": 3,
+        "mean_predicted": 0.604,
+        "observed_rate": 0.561
+      },
+      {
+        "bin": 4,
+        "mean_predicted": 0.669,
+        "observed_rate": 0.676
+      },
+      {
+        "bin": 5,
+        "mean_predicted": 0.713,
+        "observed_rate": 0.728
+      },
+      {
+        "bin": 6,
+        "mean_predicted": 0.744,
+        "observed_rate": 0.796
+      },
+      {
+        "bin": 7,
+        "mean_predicted": 0.77,
+        "observed_rate": 0.83
+      },
+      {
+        "bin": 8,
+        "mean_predicted": 0.802,
+        "observed_rate": 0.852
+      },
+      {
+        "bin": 9,
+        "mean_predicted": 0.85,
+        "observed_rate": 0.935
+      }
+    ],
+    "shap_consistency": {
+      "rows": 500,
+      "max_abs_difference": 0.0
+    }
+  }
+}

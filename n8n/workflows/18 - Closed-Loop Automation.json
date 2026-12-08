@@ -1,0 +1,841 @@
+{
+  "name": "18 - Closed-Loop Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 3"
+            }
+          ]
+        }
+      },
+      "id": "79a32dff-6985-510a-b4eb-4934bdf66079",
+      "name": "Every Wednesday 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -16,
+        640
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "5a8f1f6c-3cfd-5535-9f7e-febf53c8a46d",
+      "name": "Replay Simulation (manual)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -16,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "insightflow-closedloop",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "171ffb31-20f3-58b8-bdb0-ae9da8c1f804",
+      "name": "Closed Loop Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -16,
+        1024
+      ],
+      "webhookId": "ac50b9bf-f7ea-552f-a5dc-ac238863c554"
+    },
+    {
+      "parameters": {
+        "jsCode": "// SET AFTER IMPORT: the InsightFlow username of a real manager or admin. Scheduled and manual replays approve on behalf of this user\n// (the API judges the decision by this user's real role; the service key has no rank of its own). A webhook body may pass its own `approver`.\nconst REVIEWER_USERNAME = 'admin';\nreturn [{ json: { ...$json, config_reviewer: REVIEWER_USERNAME } }];"
+      },
+      "id": "3a3545aa-3e7d-50bd-86e4-4114f549b0ae",
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        192,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// mode 'live' = take a real detected incident through investigate -> strategy -> approval -> execution -> outcome check.\n// mode 'replay' = the API's historical replay (as_of cut-off, simulated outcome, comparison group).\nconst j = $json;\nconst hasBody = j.body !== undefined;\nconst b = hasBody ? (j.body ?? {}) : {};\nconst scheduled = j.timestamp !== undefined;       // schedule trigger output; the manual trigger sends {}\nconst mode = ['live', 'replay'].includes(b.mode) ? b.mode : (hasBody || scheduled ? 'live' : 'replay');\nconst scenario = ['churn_retention', 'cancellation_leakage'].includes(b.scenario) ? b.scenario : 'churn_retention';\nconst asOf = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(b.as_of ?? '')) ? b.as_of : null;\nconst day = new Date().toISOString().slice(0, 10);\nreturn [{ json: { mode, scenario, as_of: asOf, assumed_effect_pct: b.assumed_effect_pct != null && Number.isFinite(Number(b.assumed_effect_pct)) ? Number(b.assumed_effect_pct) : null,\n  incident_id: b.incident_id ? Number(b.incident_id) : null, approver: String(b.approver || j.config_reviewer || '').slice(0, 100), run_key: `n8n-loop-${scenario}-${asOf || 'default'}-${day}`.replace(/[^A-Za-z0-9:_.-]/g, '_'),\n  started: Date.now() } }];"
+      },
+      "id": "95ab56b8-3265-5e25-87d2-101cd54f0e2e",
+      "name": "Normalise",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8cf0a5b9-0fb1-5ddd-9062-73480e469d3b",
+              "leftValue": "={{ !!($json.mode === 'replay') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dfa40795-2bf1-5068-85b8-a803fd9c33a2",
+      "name": "Replay Mode?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        640,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/closed-loop/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-User-Id",
+              "value": "={{ $json.approver }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ scenario: $json.scenario, as_of: $json.as_of, assumed_effect_pct: $json.assumed_effect_pct, run_key: $json.run_key }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "c285011e-7c21-58b4-add9-d401c5250594",
+      "name": "Run Closed Loop (replay)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2432,
+        1328
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $json;\nconst steps = (r.steps || []).map(s => `${s.step}:${s.status}`).join(' > ');\nconst n = $('Normalise').first().json;\nreturn [{ json: { mode: 'replay', ok: r.status !== 'failed', incident_id: r.incident_id, simulated: true, replayed: r.replayed, status: r.status,\n  text: `Closed loop REPLAY (${r.scenario}, as_of ${r.as_of}, SIMULATED): ${steps}. ${r.explanation}`, started: n.started } }];"
+      },
+      "id": "dd33cae5-3b6e-5c6b-acb0-e997eaef408a",
+      "name": "Summarise Replay",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2768,
+        1328
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0c6afd17-e590-5f73-b947-2e06622b0f89",
+              "leftValue": "={{ !!($json.incident_id) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "97d3c280-4a2d-53a1-b456-14a86d72be3c",
+      "name": "Incident Given?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        864,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://insightflow-api-r00z.onrender.com/incidents/{{ $json.incident_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "ca75c996-1467-543e-9d3a-04e6cc44f411",
+      "name": "Get Given Incident",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1088,
+        656
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/incidents",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "detected"
+            },
+            {
+              "name": "limit",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "7497767c-0ce9-534d-be3f-ab8d7db6ba8f",
+      "name": "Get Detected Incidents",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1088,
+        1120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const n = $('Normalise').first().json;\nconst inc = $json.incident_id ? $json : (($json.items || [])[0] ?? null);\nif (!inc) return [{ json: { found: false, mode: 'live', started: n.started } }];\nreturn [{ json: { found: true, incident_id: inc.incident_id, incident_type: inc.incident_type, title: inc.title, status: inc.status, metric: 'revenue', mode: 'live', started: n.started } }];"
+      },
+      "id": "49b4616e-6fa1-5846-a3b6-1f837dad80fa",
+      "name": "Select Incident",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1312,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ca52cadb-d102-5f25-8610-7af61c04aeba",
+              "leftValue": "={{ !!($json.found) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dbacee81-3da2-5cec-b625-d1b8daaeb8eb",
+      "name": "Incident Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1536,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_ID",
+          "cachedResultName": "WF-15 Automated Root Cause Investigation"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "67cf550f-434d-54fc-9bd5-114f75a30854",
+      "name": "Investigate (WF-15)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_ID",
+          "cachedResultName": "WF-17 Recovery Strategy Optimizer"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "ae483af2-3099-5729-8f13-46582a9dfc3f",
+      "name": "Optimise Strategy (WF-17)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        1984,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "YOUR_ID",
+          "cachedResultName": "WF-16 Decision Approval Engine"
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "8241de5a-79dd-5f0a-bfcf-2da11cbedd25",
+      "name": "Approve and Execute (WF-16)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        2208,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/outcomes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "5e1c2b5a-62b0-5e67-b67b-7888173c6e44",
+      "name": "Check Outcomes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2432,
+        512
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('Approve and Execute (WF-16)').first().json;\nconst sel = $('Select Incident').first().json;\nconst out = ($json.items || []).filter(o => o.incident_id === sel.incident_id);\nconst text = `Closed loop (live) for incident #${sel.incident_id} \"${sel.title}\": approval ${r.status}, ${r.result}. ` +\n  (out.length ? `Outcome records: ${out.length} (labelled ${out[0].simulated ? 'SIMULATED' : 'measured'}).` : 'No outcome measured yet: the effect is checked after the monitoring window; none is assumed.');\nreturn [{ json: { mode: 'live', ok: ['approved', 'rejected'].includes(r.status), incident_id: sel.incident_id, status: r.status, outcomes: out.length, simulated: out.some(o => o.simulated), text, started: sel.started } }];"
+      },
+      "id": "6713c124-bb46-5c6b-8e82-06c05e027f14",
+      "name": "Summarise Live",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2768,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { mode: 'live', ok: true, skipped: true, text: 'Closed loop: no detected incident waiting.', started: $json.started } }];"
+      },
+      "id": "66c947f7-b8b3-555d-9619-c7e8eb4b16b1",
+      "name": "Nothing To Do",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2768,
+        1056
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $json }];"
+      },
+      "id": "bee7c59c-d5bc-5e85-a61d-1a87d535154c",
+      "name": "Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2992,
+        896
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'C0000000000', text: $json.text, unfurl_links: false }) }}",
+        "options": {}
+      },
+      "id": "4c840691-a915-5bbb-b697-c5785dd4bcb7",
+      "name": "Post Summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3216,
+        896
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-18', status: $('Result').first().json.skipped ? 'skipped' : ($('Result').first().json.ok === false ? 'error' : 'success'), trigger: 'schedule', duration_ms: null, details: { mode: $('Result').first().json.mode, incident_id: $('Result').first().json.incident_id, status: $('Result').first().json.status, simulated: $('Result').first().json.simulated } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "9c65bed3-38f0-5192-ba0e-c7e1570784aa",
+      "name": "Log Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3440,
+        896
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Failed node -> /errors/report body. The API classifies it (retryable or not) and redacts secrets and PII again.\nreturn $input.all().map(it => {\n  const e = it.json.error ?? it.json;\n  const msg = typeof e === 'string' ? e : (e.message || e.description || JSON.stringify(e));\n  const code = Number(e.httpCode ?? e.status ?? e.statusCode);\n  return { json: {\n    source: 'n8n', service: 'n8n', workflow: 'WF-18',\n    operation: String((e.node && e.node.name) || e.name || 'node').slice(0, 100),\n    message: String(msg).slice(0, 1500), error_type: String(e.name || 'NodeApiError').slice(0, 100),\n    ...(code >= 100 && code <= 599 ? { status_code: code } : {}),\n    correlation_id: `n8n:${$workflow.id}:${$execution.id}`.slice(0, 80),\n    context: { execution_id: String($execution.id), handled: true },\n  } };\n});"
+      },
+      "id": "d296f3a2-36df-5811-8221-75ab8bde9655",
+      "name": "Prepare Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2768,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/errors/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "f4ffa939-6738-5854-92ea-63dce0314807",
+      "name": "Report Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2992,
+        1088
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-18', status: 'error', trigger: 'error-branch', duration_ms: null, details: { error_id: $json.error_id, category: $json.category, retryable: $json.retryable } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "0b67a64b-c2e7-5213-b7be-f14d685b9af7",
+      "name": "Log Failed Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3216,
+        1088
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every Wednesday 09:00": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replay Simulation (manual)": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Closed Loop Webhook": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Normalise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalise": {
+      "main": [
+        [
+          {
+            "node": "Replay Mode?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replay Mode?": {
+      "main": [
+        [
+          {
+            "node": "Run Closed Loop (replay)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Incident Given?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Closed Loop (replay)": {
+      "main": [
+        [
+          {
+            "node": "Summarise Replay",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise Replay": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Incident Given?": {
+      "main": [
+        [
+          {
+            "node": "Get Given Incident",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Detected Incidents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Given Incident": {
+      "main": [
+        [
+          {
+            "node": "Select Incident",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Detected Incidents": {
+      "main": [
+        [
+          {
+            "node": "Select Incident",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Incident": {
+      "main": [
+        [
+          {
+            "node": "Incident Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Incident Found?": {
+      "main": [
+        [
+          {
+            "node": "Investigate (WF-15)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nothing To Do",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Investigate (WF-15)": {
+      "main": [
+        [
+          {
+            "node": "Optimise Strategy (WF-17)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Optimise Strategy (WF-17)": {
+      "main": [
+        [
+          {
+            "node": "Approve and Execute (WF-16)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approve and Execute (WF-16)": {
+      "main": [
+        [
+          {
+            "node": "Check Outcomes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Outcomes": {
+      "main": [
+        [
+          {
+            "node": "Summarise Live",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise Live": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nothing To Do": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Result": {
+      "main": [
+        [
+          {
+            "node": "Post Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Summary": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error": {
+      "main": [
+        [
+          {
+            "node": "Log Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Cairo",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "tY8EmXd1RsR6VYej"
+  },
+  "nodeGroups": []
+}

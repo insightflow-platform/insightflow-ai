@@ -1,0 +1,381 @@
+{
+  "name": "06 - Agent Accuracy Test Suite",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "671575fb-d291-512f-9169-4d3ada690e13",
+      "name": "Run Test Suite",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/eval/cases",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "f53a9304-4d3f-55de-a7d6-085e1a14ac1f",
+      "name": "Get Test Cases",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        304
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per case, in order. Follow-up questions share a session with the question they follow.\nconst run = `n8n_${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}`;\nreturn $json.cases.map(c => ({ json: {\n  run_id: run, case_id: c.id, category: c.category, question: c.question,\n  session_id: `eval:${run}:${c.session || c.id}`, request_id: `eval_${run}_${c.id}`, started: Date.now(),\n} }));"
+      },
+      "id": "ba83adb1-08a2-5322-bcab-b49741967920",
+      "name": "Prepare Cases",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "18f6d18f-bd0e-547c-b337-43e8a16511a0",
+      "name": "One at a Time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        672,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/chat",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-User-Id",
+              "value": "eval-bot"
+            },
+            {
+              "name": "X-Session-Id",
+              "value": "={{ $json.session_id }}"
+            },
+            {
+              "name": "X-Channel",
+              "value": "eval"
+            },
+            {
+              "name": "X-Request-Id",
+              "value": "={{ $json.request_id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ question: $json.question }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "31ab594f-6ca0-5f0a-927e-eb137f02a776",
+      "name": "Ask Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        912,
+        384
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/eval/score",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run_id: $('One at a Time').item.json.run_id, case_id: $('One at a Time').item.json.case_id, request_id: $('One at a Time').item.json.request_id, engine: $json.engine || 'n8n' }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "eb274165-cd53-5ea4-a38d-a0cd8171d6e9",
+      "name": "Score Answer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Totals per category and overall; acceptance is >= 17/20.\n// The loop's \"done\" output carries every scored item (one per case).\nconst rows = $input.all().map(x => x.json);\nconst by = {};\nfor (const r of rows) { const c = r.category; by[c] = by[c] || { passed: 0, total: 0 }; by[c].total++; if (r.passed) by[c].passed++; }\nconst passed = rows.filter(r => r.passed).length;\nconst failed = rows.filter(r => !r.passed).map(r => `${r.case_id}: ${r.notes || 'failed'}`);\nconst lines = Object.entries(by).map(([k, v]) => `• ${k}: ${v.passed}/${v.total}`);\nconst verdict = passed >= 17 ? ':white_check_mark: PASS' : ':x: FAIL';\nconst text = `*Agent accuracy run ${rows[0]?.run_id}*: ${passed}/${rows.length} correct ${verdict} (target ≥ 17/20)\\n${lines.join('\\n')}` +\n  (failed.length ? `\\nFailed: ${failed.join('; ').slice(0, 1500)}` : '');\nreturn [{ json: { run_id: rows[0]?.run_id, passed, total: rows.length, by_category: by, failed, text } }];"
+      },
+      "id": "e0614e78-2e6b-55ca-9444-08153f04f060",
+      "name": "Summarise",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'C0000000000', text: $json.text, unfurl_links: false }) }}",
+        "options": {}
+      },
+      "id": "b442a2be-e96c-5a34-8f4d-b3f855b4685c",
+      "name": "Post Result",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        112
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-06', status: $('Summarise').first().json.passed >= 17 ? 'success' : 'error', trigger: 'manual', duration_ms: null, details: { run_id: $('Summarise').first().json.run_id, passed: $('Summarise').first().json.passed, total: $('Summarise').first().json.total } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "e38d38d3-d5bd-55eb-9200-738438828ef1",
+      "name": "Log Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1344,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Failed node -> /errors/report body. The API classifies it (retryable or not) and redacts secrets and PII again.\nreturn $input.all().map(it => {\n  const e = it.json.error ?? it.json;\n  const msg = typeof e === 'string' ? e : (e.message || e.description || JSON.stringify(e));\n  const code = Number(e.httpCode ?? e.status ?? e.statusCode);\n  return { json: {\n    source: 'n8n', service: 'n8n', workflow: 'WF-06',\n    operation: String((e.node && e.node.name) || e.name || 'node').slice(0, 100),\n    message: String(msg).slice(0, 1500), error_type: String(e.name || 'NodeApiError').slice(0, 100),\n    ...(code >= 100 && code <= 599 ? { status_code: code } : {}),\n    correlation_id: `n8n:${$workflow.id}:${$execution.id}`.slice(0, 80),\n    context: { execution_id: String($execution.id), handled: true },\n  } };\n});"
+      },
+      "id": "81fab950-b9e6-569f-b6f4-bb025abdbc7a",
+      "name": "Prepare Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/errors/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "16bde63f-a240-559a-81b3-f7fbecbc018e",
+      "name": "Report Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        432,
+        640
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-06', status: 'error', trigger: 'error-branch', duration_ms: null, details: { error_id: $json.error_id, category: $json.category, retryable: $json.retryable } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "b9ca5b21-0d62-52c9-a557-5903bd225e69",
+      "name": "Log Failed Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        640
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Run Test Suite": {
+      "main": [
+        [
+          {
+            "node": "Get Test Cases",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Test Cases": {
+      "main": [
+        [
+          {
+            "node": "Prepare Cases",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Cases": {
+      "main": [
+        [
+          {
+            "node": "One at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One at a Time": {
+      "main": [
+        [
+          {
+            "node": "Summarise",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Agent": {
+      "main": [
+        [
+          {
+            "node": "Score Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Answer": {
+      "main": [
+        [
+          {
+            "node": "One at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise": {
+      "main": [
+        [
+          {
+            "node": "Post Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Result": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error": {
+      "main": [
+        [
+          {
+            "node": "Log Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Cairo",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "tY8EmXd1RsR6VYej"
+  },
+  "nodeGroups": []
+}

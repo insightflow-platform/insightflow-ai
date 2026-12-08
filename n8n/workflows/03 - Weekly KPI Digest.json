@@ -1,0 +1,738 @@
+{
+  "name": "03 - Weekly KPI Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "f83b8260-5db8-58be-b38f-a5e4041d79ef",
+      "name": "Every Monday 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        640
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "78135611-8ba0-52f2-bd0b-36199fd54182",
+      "name": "Run Now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        832
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { started: Date.now() } }];"
+      },
+      "id": "a36de4a5-e0ae-5940-b6e6-f1fb52e85e16",
+      "name": "Start",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/reports/weekly-kpis",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "c1a38e2e-d252-5ca9-934e-735f1e52996f",
+      "name": "Get Weekly KPIs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        736
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/anomalies",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "days",
+              "value": "7"
+            },
+            {
+              "name": "limit",
+              "value": "5"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "cb8ea9ae-a929-551d-b8ad-135281c75e24",
+      "name": "Get Anomalies",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        672
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/predict/forecast",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ target: 'revenue', horizon: 30 }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "75f7e848-3d16-5105-aba4-06096f28052d",
+      "name": "Get Forecast",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        592
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/executive/summary",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "7d88748c-e817-5da2-88cf-caaa386eb5bd",
+      "name": "Get Recommended Actions",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        528
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// KPIs + (optional) anomalies, forecast and recommended actions. A failed optional call is simply left out.\nconst k = $('Get Weekly KPIs').first().json;\nconst safe = (n) => { try { const j = $(n).first().json; return j && !j.error ? j : null; } catch (e) { return null; } };\nconst an = safe('Get Anomalies'), fc = safe('Get Forecast'), ex = safe('Get Recommended Actions');\nconst fm = n => Number(n).toLocaleString('en-GB', { maximumFractionDigits: 0 });\nconst anomalies = an ? (an.items || []).slice(0, 5).map(a => `${a.severity} ${a.direction} in ${a.metric} (${a.scope}) on ${a.alert_date}`) : [];\nconst forecast = fc ? `Next ${fc.horizon_days} days (simulated forecast): GBP ${fm(fc.total_predicted)} (80% ${fm(fc.total_lower)} to ${fm(fc.total_upper)})` : null;\nconst actions = ex ? (ex.recommendations || []).slice(0, 3).map(r => `${r.title} (simulated, needs approval)`) : [];\nreturn [{ json: { ...k, anomalies, forecast_line: forecast, recommended_actions: actions } }];"
+      },
+      "id": "01a17e04-fad3-55c3-a6c9-a48b2613a9bd",
+      "name": "Merge Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You write the weekly KPI digest for the management of a UK online gift-ware retailer.\nUse ONLY the numbers in this JSON; never invent or recompute numbers. Profit is estimated (simulated cost): say 'estimated'. A null change means there was no previous value: say 'n/a', not 0%.\nWrite 4 short bullet points (Slack mrkdwn, start each with •): headline revenue and change, orders and customers, best product or market, one thing to watch. Max 90 words.\n\nWeek: {{ $json.period_start }} to {{ $json.period_end }} vs {{ $json.previous_start }} to {{ $json.previous_end }}\nMetrics: {{ JSON.stringify($json.metrics) }}\nTop products: {{ JSON.stringify($json.top_products) }}\nRevenue by market: {{ JSON.stringify($json.revenue_by_market) }}\nAnomalies this week: {{ JSON.stringify($json.anomalies) }}\nForecast: {{ $json.forecast_line || 'n/a' }}\nRecommended actions (simulated, need approval): {{ JSON.stringify($json.recommended_actions) }}\nAdd one extra bullet for anomalies/forecast and one for the recommended actions."
+      },
+      "id": "47bcb5e2-5354-5450-bed7-03c22ea90769",
+      "name": "Write Summary",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1568,
+        352
+      ],
+      "retryOnFail": false,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "maxTokensToSample": 1500,
+          "temperature": 0.2
+        }
+      },
+      "id": "b598bb58-d50c-5272-8450-560a582071cb",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1648,
+        592
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// LLM summary when available, otherwise the API's deterministic summary (digest is never blocked by the LLM).\nconst k = $('Merge Context').first().json;\nconst llm = ($json.text || '').trim();\nconst summary = llm || k.deterministic_summary;\nconst blocks = JSON.parse(JSON.stringify(k.slack_blocks));\nfor (const b of blocks) if (b.type === 'section' && b.text && b.text.text === k.deterministic_summary) b.text.text = summary;\nconst html = k.email_html.replace(k.deterministic_summary, summary.replace(/\\n/g, '<br>'));\nconst extra = [];\nif (k.anomalies.length) extra.push('*Anomalies (7 days)*\\n' + k.anomalies.map(a => '• ' + a).join('\\n'));\nif (k.forecast_line) extra.push('*Forecast*\\n' + k.forecast_line);\nif (k.recommended_actions.length) extra.push('*Recommended actions*\\n' + k.recommended_actions.map(a => '• ' + a).join('\\n'));\nfor (const t of extra) blocks.push({ type: 'section', text: { type: 'mrkdwn', text: t.slice(0, 2900) } });\nconst html2 = html + extra.map(t => '<p>' + t.replace(/\\*/g, '').replace(/\\n/g, '<br>') + '</p>').join('');\nreturn [{ json: { ...k, summary, summary_source: llm ? 'llm' : 'template', blocks, html: html2 } }];"
+      },
+      "id": "6c2b4c0d-e7bd-5602-ae53-a3d87bfe7507",
+      "name": "Compose Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2272,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/reports",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ period_start: $json.period_start, period_end: $json.period_end, payload: { metrics: $json.metrics, top_products: $json.top_products, top_countries: $json.top_countries, revenue_by_market: $json.revenue_by_market, summary_source: $json.summary_source }, summary: $json.summary, chart_urls: $json.chart_urls }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "5cf90a94-3bff-5e34-a533-9f49199db41f",
+      "name": "Save Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2496,
+        352
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'D0CPKBTSSG6', text: 'Weekly KPI digest ' + $('Compose Digest').first().json.period_start + ' to ' + $('Compose Digest').first().json.period_end, blocks: $('Compose Digest').first().json.blocks, unfurl_links: false }) }}",
+        "options": {}
+      },
+      "id": "9a82f76f-aa88-5b1c-8e08-b7e4d61d3d9c",
+      "name": "Post to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2720,
+        208
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_SENDTO",
+        "subject": "=InsightFlow AI | Weekly KPI Performance Report ({{ $('Compose Digest').first().json.period_start }} – {{ $('Compose Digest').first().json.period_end }})",
+        "message": "=<div style=\"margin:0;padding:24px 12px;background-color:#f4f6fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;\">\n  <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width:660px;margin:0 auto;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 8px 24px rgba(15,23,42,0.06);\">\n    <tr>\n      <td style=\"background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 55%,#4f46e5 100%);padding:28px 32px;color:#ffffff;\">\n        <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\">\n          <tr>\n            <td style=\"font-size:20px;font-weight:700;letter-spacing:-0.3px;\">InsightFlow <span style=\"font-weight:400;color:#93c5fd;\">AI</span></td>\n            <td align=\"right\">\n              <span style=\"display:inline-block;background-color:rgba(16,185,129,0.2);color:#6ee7b7;border:1px solid rgba(110,231,183,0.4);font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;letter-spacing:0.5px;\">● WEEKLY DIGEST</span>\n            </td>\n          </tr>\n        </table>\n        <h1 style=\"margin:18px 0 6px 0;font-size:24px;line-height:1.3;font-weight:700;color:#ffffff;\">Weekly KPI Performance Report</h1>\n        <p style=\"margin:0;font-size:13px;color:#cbd5e1;\">Period: {{ $('Compose Digest').first().json.period_start }} to {{ $('Compose Digest').first().json.period_end }}</p>\n      </td>\n    </tr>\n    <tr>\n      <td style=\"padding:28px 32px;\">\n        <div style=\"background-color:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #3b82f6;border-radius:10px;padding:18px 20px;margin-bottom:22px;\">\n          <div style=\"font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#3b82f6;margin-bottom:10px;\">AI Executive Summary</div>\n          <div style=\"font-size:14px;line-height:1.75;color:#1e293b;\">{{ ($('Compose Digest').first().json.summary || '').replace(/\\*\\*(.*?)\\*\\*/g, '<strong>$1</strong>').replace(/^\\s*[\\*\\-]\\s+/gm, '• ').replace(/\\*(.*?)\\*/g, '<strong>$1</strong>').replace(/(\\+\\d+(?:\\.\\d+)?%)/g, '<span style=\"color:#16a34a;font-weight:700;\">$1</span>').replace(/(-\\d+(?:\\.\\d+)?%)/g, '<span style=\"color:#dc2626;font-weight:700;\">$1</span>').replace(/\\n/g, '<br>') }}</div>\n        </div>\n\n        <div style=\"background-color:#ffffff;border:1px solid #e2e8f0;border-radius:12px;padding:18px 20px;margin-bottom:22px;\">\n          <div style=\"font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#4f46e5;margin-bottom:12px;\">KPI Breakdown & Visual Charts</div>\n          <div style=\"font-size:13.5px;line-height:1.6;color:#1e293b;\">\n            {{ ($('Compose Digest').first().json.email_html || '').replace(/<head[\\s\\S]*?<\\/head>/gi, '').replace(/<\\/?(html|body)[^>]*>/gi, '').replace($('Compose Digest').first().json.deterministic_summary || '', '') }}\n          </div>\n        </div>\n\n        {{ ($('Compose Digest').first().json.forecast_line) ? '<div style=\"background:linear-gradient(135deg,#eff6ff 0%,#eef2ff 100%);border:1px solid #c7d2fe;border-radius:10px;padding:16px 20px;margin-bottom:20px;\"><div style=\"font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#4f46e5;margin-bottom:6px;\">30-Day Revenue Forecast <span style=\"background:#e0e7ff;color:#4338ca;padding:2px 8px;border-radius:999px;font-size:10px;margin-left:6px;\">Simulated</span></div><div style=\"font-size:14px;font-weight:600;color:#1e1b4b;\">' + $('Compose Digest').first().json.forecast_line + '</div></div>' : '' }}\n\n        {{ ($('Compose Digest').first().json.anomalies || []).length ? '<div style=\"background-color:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:16px 20px;margin-bottom:20px;\"><div style=\"font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#b45309;margin-bottom:8px;\">Anomalies Detected (Last 7 Days)</div><ul style=\"margin:0;padding-left:18px;font-size:13px;line-height:1.65;color:#78350f;\">' + $('Compose Digest').first().json.anomalies.map(a => '<li style=\"margin-bottom:4px;\">' + a + '</li>').join('') + '</ul></div>' : '' }}\n\n        {{ ($('Compose Digest').first().json.recommended_actions || []).length ? '<div style=\"background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:16px 20px;margin-bottom:22px;\"><div style=\"font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#0f172a;margin-bottom:8px;\">Recommended Actions <span style=\"background:#f1f5f9;color:#475569;padding:2px 8px;border-radius:999px;font-size:10px;margin-left:6px;\">Needs Approval</span></div><ul style=\"margin:0;padding-left:18px;font-size:13px;line-height:1.65;color:#334155;\">' + $('Compose Digest').first().json.recommended_actions.map(a => '<li style=\"margin-bottom:4px;\">' + a + '</li>').join('') + '</ul></div>' : '' }}\n\n        <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin:24px 0 8px 0;\">\n          <tr>\n            <td style=\"border-radius:10px;background:linear-gradient(135deg,#2563eb 0%,#4f46e5 100%);\">\n              <a href=\"https://insightflow-ai-taupe.vercel.app/app/reports\" target=\"_blank\" style=\"display:inline-block;padding:12px 24px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;\">Open Full Report in InsightFlow AI →</a>\n            </td>\n          </tr>\n        </table>\n      </td>\n    </tr>\n    <tr>\n      <td style=\"background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 32px;font-size:12px;color:#64748b;text-align:center;\">\n        Generated automatically by <strong>InsightFlow AI</strong> · Workflow WF-03 · Profit figures are estimated; forecasts are simulated.\n      </td>\n    </tr>\n  </table>\n</div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "faa201a1-f360-5a30-8afd-b5b6c1994c43",
+      "name": "Send Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2720,
+        400
+      ],
+      "webhookId": "14c0a92c-0a45-49e2-9afb-d451a68e7485",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "id": "9f173fb5-da90-5b20-b673-0762b1b07347",
+      "name": "Merge Deliveries",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2944,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://insightflow-api-r00z.onrender.com/reports/{{ $('Save Report').first().json.report_id }}/delivery",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "slack",
+              "value": "={{ $('Post to Slack').first()?.json?.ok === true ? 'sent' : 'failed' }}"
+            },
+            {
+              "name": "email",
+              "value": "={{ $('Send Email').first()?.json?.id ? 'sent' : 'failed' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "564dadf5-c9ef-5cbb-b45b-2e13383d4c63",
+      "name": "Record Delivery",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3168,
+        256
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-03', status: ($json.delivery && $json.delivery.slack === 'sent') ? 'success' : 'error', trigger: 'schedule', duration_ms: Date.now() - $('Start').first().json.started, details: { report_id: $('Save Report').first().json.report_id, delivery: $json.delivery } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "3ebd2d4d-0a8d-5062-bb44-a8021124779a",
+      "name": "Log Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3392,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You write the weekly KPI digest for the management of a UK online gift-ware retailer.\nUse ONLY the numbers in this JSON; never invent or recompute numbers. Profit is estimated (simulated cost): say 'estimated'. A null change means there was no previous value: say 'n/a', not 0%.\nWrite 4 short bullet points (Slack mrkdwn, start each with •): headline revenue and change, orders and customers, best product or market, one thing to watch. Max 90 words.\n\nWeek: {{ $json.period_start }} to {{ $json.period_end }} vs {{ $json.previous_start }} to {{ $json.previous_end }}\nMetrics: {{ JSON.stringify($json.metrics) }}\nTop products: {{ JSON.stringify($json.top_products) }}\nRevenue by market: {{ JSON.stringify($json.revenue_by_market) }}\nAnomalies this week: {{ JSON.stringify($json.anomalies) }}\nForecast: {{ $json.forecast_line || 'n/a' }}\nRecommended actions (simulated, need approval): {{ JSON.stringify($json.recommended_actions) }}\nAdd one extra bullet for anomalies/forecast and one for the recommended actions."
+      },
+      "id": "4e726b48-10c3-5a13-93d5-a7fa087a63e2",
+      "name": "Write Summary (Gemini fallback)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1920,
+        432
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-latest",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "f7689b4e-21c6-5cd9-a397-55841579476b",
+      "name": "Write Summary Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        656
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Failed node -> /errors/report body. The API classifies it (retryable or not) and redacts secrets and PII again.\nreturn $input.all().map(it => {\n  const e = it.json.error ?? it.json;\n  const msg = typeof e === 'string' ? e : (e.message || e.description || JSON.stringify(e));\n  const code = Number(e.httpCode ?? e.status ?? e.statusCode);\n  return { json: {\n    source: 'n8n', service: 'n8n', workflow: 'WF-03',\n    operation: String((e.node && e.node.name) || e.name || 'node').slice(0, 100),\n    message: String(msg).slice(0, 1500), error_type: String(e.name || 'NodeApiError').slice(0, 100),\n    ...(code >= 100 && code <= 599 ? { status_code: code } : {}),\n    correlation_id: `n8n:${$workflow.id}:${$execution.id}`.slice(0, 80),\n    context: { execution_id: String($execution.id), handled: true },\n  } };\n});"
+      },
+      "id": "43aadb08-111b-54bf-92ea-77f225094c6b",
+      "name": "Prepare Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2720,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/errors/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "4a754d39-896c-5b2d-8b40-17369603bb70",
+      "name": "Report Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2944,
+        848
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-03', status: 'error', trigger: 'error-branch', duration_ms: null, details: { error_id: $json.error_id, category: $json.category, retryable: $json.retryable } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "7695648c-0ec1-5a01-ba9d-a95871b59af1",
+      "name": "Log Failed Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3168,
+        848
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every Monday 09:00": {
+      "main": [
+        [
+          {
+            "node": "Start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Now": {
+      "main": [
+        [
+          {
+            "node": "Start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Summary Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write Summary (Gemini fallback)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Summary": {
+      "main": [
+        [
+          {
+            "node": "Compose Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write Summary (Gemini fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Get Weekly KPIs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Weekly KPIs": {
+      "main": [
+        [
+          {
+            "node": "Get Anomalies",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Anomalies": {
+      "main": [
+        [
+          {
+            "node": "Get Forecast",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Forecast",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Forecast": {
+      "main": [
+        [
+          {
+            "node": "Get Recommended Actions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Recommended Actions",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Recommended Actions": {
+      "main": [
+        [
+          {
+            "node": "Merge Context",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Merge Context",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Context": {
+      "main": [
+        [
+          {
+            "node": "Write Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Digest": {
+      "main": [
+        [
+          {
+            "node": "Save Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Summary (Gemini fallback)": {
+      "main": [
+        [
+          {
+            "node": "Compose Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write Summary",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Report": {
+      "main": [
+        [
+          {
+            "node": "Post to Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to Slack": {
+      "main": [
+        [
+          {
+            "node": "Merge Deliveries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Email": {
+      "main": [
+        [
+          {
+            "node": "Merge Deliveries",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Deliveries": {
+      "main": [
+        [
+          {
+            "node": "Record Delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Delivery": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error": {
+      "main": [
+        [
+          {
+            "node": "Log Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Cairo",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "tY8EmXd1RsR6VYej"
+  },
+  "nodeGroups": []
+}

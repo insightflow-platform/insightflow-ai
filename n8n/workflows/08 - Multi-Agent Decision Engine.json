@@ -1,0 +1,2219 @@
+{
+  "name": "08 - Multi-Agent Decision Engine",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "insightflow-decision",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "2d9a363c-fac4-590c-8d9c-0a5b10ee908c",
+      "name": "Decision Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        352
+      ],
+      "webhookId": "c4e9066b-5349-515e-a00a-42bb7705fcfe"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $json.body ?? $json;\nconst question = String(b.question ?? '').trim().slice(0, 2000);\nif (!question) throw new Error('question is required');\nconst userId = String(b.user_id ?? 'n8n').slice(0, 200);\nreturn [{ json: { question, user_id: userId, session_id: String(b.session_id ?? `decision:${userId}`).slice(0, 255),\n  request_id: String(b.request_id ?? `dec_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`), channel: 'n8n', started: Date.now() } }];"
+      },
+      "id": "3a42070f-f41c-54f3-9247-a51f39d02503",
+      "name": "Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/agent/precheck",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ question: $json.question, request_id: $json.request_id, user_id: $json.user_id, session_id: $json.session_id, channel: 'n8n' }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "da29192b-1bd1-500b-9270-4efae51d0974",
+      "name": "Safety Precheck",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        352
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a2000078-4d2c-55b6-88c8-681eb9aa44d0",
+              "leftValue": "={{ !!($json.allowed) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "309cb9f7-04a7-524e-a437-ab125fdc4ef9",
+      "name": "Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {
+          "maxTokensToSample": 1500,
+          "temperature": 0.1
+        }
+      },
+      "id": "04351a26-c784-552a-a115-595eb01d3532",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        912,
+        704
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-latest",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "cbe3a1e2-3127-5342-acaa-d8da40a5110a",
+      "name": "Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        704
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify({ question: $('Context').first().json.question }) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the Intent Router of a retail analytics system. Classify the question into exactly one route: historical_sql (past numbers from the analytics views), ml (forecast, churn or anomalies), rag (definitions, glossary, calendar), what_if (a scenario with a changed price, demand or discount), combined (needs history AND a forecast), or out_of_scope. For what_if fill the numbers the user gave (percent, default 0). Never write SQL. Never answer the question.",
+          "maxIterations": 1
+        }
+      },
+      "id": "b308a31f-3cbc-52ea-9e23-120bc8ba879f",
+      "name": "Intent Router",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        832,
+        112
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify({ question: $('Context').first().json.question }) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the Intent Router of a retail analytics system. Classify the question into exactly one route: historical_sql (past numbers from the analytics views), ml (forecast, churn or anomalies), rag (definitions, glossary, calendar), what_if (a scenario with a changed price, demand or discount), combined (needs history AND a forecast), or out_of_scope. For what_if fill the numbers the user gave (percent, default 0). Never write SQL. Never answer the question.",
+          "maxIterations": 1
+        }
+      },
+      "id": "3c3238b6-ffe3-5e72-877a-2f002fc2020e",
+      "name": "Intent Router (Gemini fallback)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1104,
+        320
+      ],
+      "retryOnFail": false,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n \"type\": \"object\",\n \"properties\": {\n  \"route\": {\n   \"type\": \"string\",\n   \"enum\": [\n    \"historical_sql\",\n    \"ml\",\n    \"rag\",\n    \"what_if\",\n    \"combined\",\n    \"out_of_scope\"\n   ]\n  },\n  \"ml_tool\": {\n   \"type\": \"string\",\n   \"enum\": [\n    \"forecast\",\n    \"churn\",\n    \"anomalies\",\n    \"none\"\n   ]\n  },\n  \"whatif\": {\n   \"type\": \"object\",\n   \"properties\": {\n    \"demand_change_pct\": {\n     \"type\": \"number\"\n    },\n    \"discount_pct\": {\n     \"type\": \"number\"\n    },\n    \"horizon_days\": {\n     \"type\": \"integer\"\n    }\n   }\n  },\n  \"rationale\": {\n   \"type\": \"string\"\n  }\n },\n \"required\": [\n  \"route\",\n  \"rationale\"\n ],\n \"additionalProperties\": false\n}"
+      },
+      "id": "1349997c-2f28-5062-86d4-b4a69eefde23",
+      "name": "Intent Router Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        928,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const o = $json.output ?? {};\nconst route = ['historical_sql', 'ml', 'rag', 'what_if', 'combined'].includes(o.route) ? o.route : 'out_of_scope';\nreturn [{ json: { route, ml_tool: o.ml_tool ?? 'none', whatif: o.whatif ?? {}, rationale: o.rationale ?? '' } }];"
+      },
+      "id": "69e6e84d-ba02-56b8-b785-9ae26bdebb88",
+      "name": "Plan",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1168,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "276ae4c9-0762-522a-8d7c-9cecea244ed6",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "historical_sql",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "historical_sql"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cbe39b86-73d8-5055-af04-3050e2fce1f3",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "ml",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ml"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "6a88b888-899b-56ce-9d99-cfb7a7962953",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "rag",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "rag"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "fab07567-a601-5221-a0e3-d48a89b235b3",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "what_if",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "what_if"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "020de047-e695-5916-8afa-01f5b0995849",
+                    "leftValue": "={{ $json.route }}",
+                    "rightValue": "combined",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "combined"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "out_of_scope"
+        }
+      },
+      "id": "9c052b5e-841d-5617-a172-3f6efdfcab03",
+      "name": "Route Question",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1392,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/agent/schema",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "5126bff0-b379-53e7-918c-f9c218cb5172",
+      "name": "Get Schema",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1520,
+        -224
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// attempt counter: the loop is bounded to 3 attempts; the API guard also counts attempts per request_id.\nreturn [{ json: { attempt: 1, error: null, last_sql: null, schema: String($json.schema_text || '').slice(0, 6000) } }];"
+      },
+      "id": "2a20ffc4-cfb7-5801-9706-ca894b650891",
+      "name": "Prepare SQL Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1728,
+        -224
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify({ question: $('Context').first().json.question, attempt: $json.attempt, previous_sql: $json.last_sql, previous_error: $json.error, schema: $json.schema }) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the SQL Writer. Write ONE PostgreSQL SELECT on the analytics views described in the schema. No DDL/DML, no comments, LIMIT 100. If an earlier attempt failed, fix exactly the reported error. You do not validate or run the SQL; a deterministic security guard does that.",
+          "maxIterations": 1
+        }
+      },
+      "id": "ff5a6c03-9e1b-5a37-846b-1e6a76c6917d",
+      "name": "SQL Writer",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        1952,
+        -224
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify({ question: $('Context').first().json.question, attempt: $json.attempt, previous_sql: $json.last_sql, previous_error: $json.error, schema: $json.schema }) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the SQL Writer. Write ONE PostgreSQL SELECT on the analytics views described in the schema. No DDL/DML, no comments, LIMIT 100. If an earlier attempt failed, fix exactly the reported error. You do not validate or run the SQL; a deterministic security guard does that.",
+          "maxIterations": 1
+        }
+      },
+      "id": "4b5a1a7e-7df5-5a67-9688-670d9123c6db",
+      "name": "SQL Writer (Gemini fallback)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        2272,
+        0
+      ],
+      "retryOnFail": false,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n \"type\": \"object\",\n \"properties\": {\n  \"sql\": {\n   \"type\": \"string\"\n  },\n  \"rationale\": {\n   \"type\": \"string\"\n  }\n },\n \"required\": [\n  \"sql\"\n ],\n \"additionalProperties\": false\n}"
+      },
+      "id": "7ec97bf5-6ee5-5dfa-ab6e-dda7a7ebed74",
+      "name": "SQL Writer Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        2080,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Prepare SQL Request').first().json;\nconst retry = $('Prepare SQL Retry').isExecuted ? $('Prepare SQL Retry').last().json : null;\nconst st = retry ?? prev;\nreturn [{ json: { sql: String(($json.output ?? {}).sql ?? '').trim(), attempt: st.attempt, schema: st.schema } }];"
+      },
+      "id": "05e8082c-1a2d-5df7-9f21-f6fb48c45bc0",
+      "name": "Carry SQL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        -224
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/query",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sql: $json.sql, question: $('Context').first().json.question, request_id: $('Context').first().json.request_id }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "85f8dd2b-1f0e-543d-97b4-3fc3ca6d04af",
+      "name": "SQL Security Validator (API guard)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2432,
+        -224
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The guard (AST validation + read-only role) is deterministic; this node only reads its verdict.\nconst carry = $('Carry SQL').first().json;\nreturn [{ json: { ok: $json.ok === true, attempt: carry.attempt, schema: carry.schema, last_sql: carry.sql,\n  error: $json.ok === true ? null : String($json.error || $json.message || 'query rejected').slice(0, 500), result: $json } }];"
+      },
+      "id": "c90e4226-ef27-5b6d-b587-0e27dd977476",
+      "name": "SQL Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2656,
+        -224
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e7af76a1-7ba6-5e86-b1cc-7c535f45fac6",
+              "leftValue": "={{ !!($json.ok) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "15ca3d12-3295-5a19-8aab-9169bce131cc",
+      "name": "SQL OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2880,
+        -224
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "763658c9-8bf1-5370-87a7-a280972a5838",
+              "leftValue": "={{ !!($json.attempt < 3) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "89b89b1d-39f6-5855-bf0e-3b12f6f3bd95",
+      "name": "Attempts Left?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3200,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $json;\nreturn [{ json: { attempt: r.attempt + 1, error: r.error, last_sql: r.last_sql, schema: r.schema } }];"
+      },
+      "id": "d2a5bc63-c87c-5c6d-ba4e-cb4895ce8952",
+      "name": "Prepare SQL Retry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3424,
+        96
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $json.result ?? {};\nreturn [{ json: { evidence: { route: $('Plan').first().json.route, sql_ok: $json.ok, sql: $json.last_sql, attempts: $json.attempt,\n  columns: r.columns, rows: (r.rows || []).slice(0, 50), row_count: r.row_count, data_period: r.data_period, sql_error: $json.ok ? null : $json.error } } }];"
+      },
+      "id": "7cdd757f-5442-5d8f-a427-a547290a5354",
+      "name": "SQL Evidence",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3088,
+        -304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "99a4b169-ebb1-572f-b7c2-5d1fce093ef2",
+              "leftValue": "={{ !!($('Plan').first().json.route === 'combined') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2ef30808-ed5b-5212-827f-2eabb42e4eca",
+      "name": "Also Needs Forecast?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3312,
+        -304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/predict/forecast",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ target: 'revenue', horizon: 30 }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "49374996-5509-566a-bbcb-114e74460a11",
+      "name": "Combined Forecast",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3536,
+        -352
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $('SQL Evidence').first().json.evidence;\nconst f = $json;\nreturn [{ json: { evidence: { ...e, forecast: { horizon_days: f.horizon_days, total_predicted: f.total_predicted, total_lower: f.total_lower,\n  total_upper: f.total_upper, model_version: f.model_version, interval: '80% backtested' } } } }];"
+      },
+      "id": "60a2a3eb-7dbc-5f8a-9e54-199e96e4bd66",
+      "name": "Add Forecast",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3760,
+        -352
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "e3bcab42-1ec3-538e-a026-32a4950da6ac",
+                    "leftValue": "={{ $('Plan').first().json.ml_tool }}",
+                    "rightValue": "forecast",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "forecast"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "eddf9e81-5b6a-5531-a1dc-b53daafebc0c",
+                    "leftValue": "={{ $('Plan').first().json.ml_tool }}",
+                    "rightValue": "churn",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "churn"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "anomalies"
+        }
+      },
+      "id": "dafd8db5-8442-575a-9925-984925b14439",
+      "name": "ML Tool?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1632,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/predict/forecast",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ target: 'revenue', horizon: 30 }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "989c83a7-75c2-5f22-aa6f-9e20c64b47ab",
+      "name": "ML Forecast",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1872,
+        48
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/predict/churn",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ top_n: 10 }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "f9735987-0178-5326-9c48-ae1f49a481ff",
+      "name": "ML Churn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1872,
+        192
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/anomalies",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "days",
+              "value": "30"
+            },
+            {
+              "name": "limit",
+              "value": "20"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "11b8d058-79c2-5408-bff8-5e5feef34481",
+      "name": "ML Anomalies",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1872,
+        352
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/agent/docs/search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $('Context').first().json.question, k: 4 }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "bc35d5d8-e908-5014-a4f9-6cdb1bab9d02",
+      "name": "Search Docs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1632,
+        464
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/whatif/simulate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ target: 'revenue', horizon_days: Number($('Plan').first().json.whatif.horizon_days) || 30, demand_change_pct: Number($('Plan').first().json.whatif.demand_change_pct) || 0, discount_pct: Number($('Plan').first().json.whatif.discount_pct) || 0 }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "f049480a-bb0b-543f-9272-408650d0b97d",
+      "name": "What-If Simulation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1632,
+        608
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { evidence: { route: 'out_of_scope', note: 'The question is not about this business data.' } } }];"
+      },
+      "id": "ca18d412-be8b-570b-baff-4e2d074daf6b",
+      "name": "Out of Scope",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1632,
+        768
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $json;\nconst trim = (v) => JSON.stringify(v).length > 12000 ? { truncated: true, preview: JSON.stringify(v).slice(0, 12000) } : v;\nreturn [{ json: { evidence: { route: $('Plan').first().json.route, data: trim(data) } } }];"
+      },
+      "id": "2ad130b4-33b4-5dd5-94d5-6f6fd5f434e3",
+      "name": "Tool Evidence",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2112,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// round 1 = first analysis; round 2 = revision after the critic's feedback (bounded: at most 2 rounds).\nconst e = $json.evidence;\nconst crit = $json.revise ? $json.critic : null;\nconst round = $json.revise ? $json.round : 1;\nreturn [{ json: { evidence: e, round, prompt: JSON.stringify({ question: $('Context').first().json.question, evidence: e,\n  critic_feedback: crit, round }) } }];"
+      },
+      "id": "609eb0b2-0342-544a-869b-35f1041930bb",
+      "name": "Analyst Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4128,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the Data Analyst. Use ONLY the evidence JSON. Every finding cites where in the evidence it comes from. Never compute or invent numbers that are not in the evidence. Profit is estimated, forecasts and what-if results are simulated or correlational: say so in caveats. If a critic gave feedback, address it.",
+          "maxIterations": 1
+        }
+      },
+      "id": "a0149c54-7da9-52ea-bf27-73d92a466418",
+      "name": "Data Analyst",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        4336,
+        0
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the Data Analyst. Use ONLY the evidence JSON. Every finding cites where in the evidence it comes from. Never compute or invent numbers that are not in the evidence. Profit is estimated, forecasts and what-if results are simulated or correlational: say so in caveats. If a critic gave feedback, address it.",
+          "maxIterations": 1
+        }
+      },
+      "id": "9e1f457c-1fdf-537d-988e-6e738486f5f3",
+      "name": "Data Analyst (Gemini fallback)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        4528,
+        320
+      ],
+      "retryOnFail": false,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n \"type\": \"object\",\n \"properties\": {\n  \"findings\": {\n   \"type\": \"array\",\n   \"items\": {\n    \"type\": \"object\",\n    \"properties\": {\n     \"statement\": {\n      \"type\": \"string\"\n     },\n     \"evidence\": {\n      \"type\": \"string\"\n     }\n    },\n    \"required\": [\n     \"statement\",\n     \"evidence\"\n    ]\n   }\n  },\n  \"key_numbers\": {\n   \"type\": \"array\",\n   \"items\": {\n    \"type\": \"object\",\n    \"properties\": {\n     \"label\": {\n      \"type\": \"string\"\n     },\n     \"value\": {\n      \"type\": \"string\"\n     }\n    }\n   }\n  },\n  \"caveats\": {\n   \"type\": \"array\",\n   \"items\": {\n    \"type\": \"string\"\n   }\n  }\n },\n \"required\": [\n  \"findings\",\n  \"caveats\"\n ],\n \"additionalProperties\": false\n}"
+      },
+      "id": "61df5145-8b16-55d0-bc1b-f4611d9f728f",
+      "name": "Data Analyst Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        4320,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const a = $json.output ?? {};\nconst inp = $('Analyst Input').first().json;\nreturn [{ json: { analysis: a, evidence: inp.evidence, round: inp.round } }];"
+      },
+      "id": "34d44baf-190c-5fd9-af63-588a73387754",
+      "name": "Analysis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4608,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify({ evidence: $json.evidence, analysis: $json.analysis }) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the Business Critic. Check the analyst's findings against the evidence: flag every claim or number that the evidence does not support, causal language on correlational data, and missing caveats. verdict=pass only if nothing is unsupported.",
+          "maxIterations": 1
+        }
+      },
+      "id": "97aba3da-7dee-5fe6-b439-83f10b570061",
+      "name": "Business Critic",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        4816,
+        0
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify({ evidence: $json.evidence, analysis: $json.analysis }) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the Business Critic. Check the analyst's findings against the evidence: flag every claim or number that the evidence does not support, causal language on correlational data, and missing caveats. verdict=pass only if nothing is unsupported.",
+          "maxIterations": 1
+        }
+      },
+      "id": "97d092ed-0d1c-5474-abb6-db474c365e5c",
+      "name": "Business Critic (Gemini fallback)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        5008,
+        320
+      ],
+      "retryOnFail": false,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n \"type\": \"object\",\n \"properties\": {\n  \"verdict\": {\n   \"type\": \"string\",\n   \"enum\": [\n    \"pass\",\n    \"revise\"\n   ]\n  },\n  \"unsupported_claims\": {\n   \"type\": \"array\",\n   \"items\": {\n    \"type\": \"string\"\n   }\n  },\n  \"missing_caveats\": {\n   \"type\": \"array\",\n   \"items\": {\n    \"type\": \"string\"\n   }\n  },\n  \"feedback\": {\n   \"type\": \"string\"\n  }\n },\n \"required\": [\n  \"verdict\",\n  \"feedback\"\n ],\n \"additionalProperties\": false\n}"
+      },
+      "id": "b4e0ce14-08ba-5f47-867c-6ef36fb83875",
+      "name": "Business Critic Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        4816,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $json.output ?? { verdict: 'revise', feedback: 'critic unavailable' };\nconst a = $('Analysis').first().json;\nconst revise = c.verdict === 'revise' && a.round < 2;\nreturn [{ json: { revise, round: a.round + 1, critic: c, evidence: a.evidence, analysis: a.analysis,\n  caveats: [...(a.analysis.caveats || []), ...(c.verdict === 'pass' ? [] : (c.unsupported_claims || []).map(x => 'Unverified: ' + x)), ...(c.missing_caveats || [])] } }];"
+      },
+      "id": "0ddacc54-acae-562d-ba66-fc543b248f38",
+      "name": "Critic Verdict",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5088,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f79be535-a104-5272-bdba-f4d66bf39b60",
+              "leftValue": "={{ !!($json.revise) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fd5c1b42-9f80-5d86-9b5d-c814d9b78466",
+      "name": "Needs Revision?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5296,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify({ question: $('Context').first().json.question, findings: $json.analysis.findings, key_numbers: $json.analysis.key_numbers, caveats: $json.caveats, critic: $json.critic.verdict }) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the Decision Advisor. Turn the verified findings into a short answer and a recommendation for a manager. Any action that changes prices, customers or money requires_approval=true. State assumptions and your confidence. Do not add numbers that are not in the findings.",
+          "maxIterations": 1
+        }
+      },
+      "id": "ed71a374-7b5b-531a-9ca1-e01346863199",
+      "name": "Decision Advisor",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        5440,
+        256
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify({ question: $('Context').first().json.question, findings: $json.analysis.findings, key_numbers: $json.analysis.key_numbers, caveats: $json.caveats, critic: $json.critic.verdict }) }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are the Decision Advisor. Turn the verified findings into a short answer and a recommendation for a manager. Any action that changes prices, customers or money requires_approval=true. State assumptions and your confidence. Do not add numbers that are not in the findings.",
+          "maxIterations": 1
+        }
+      },
+      "id": "62583aea-dbca-5130-8ea4-67b402475137",
+      "name": "Decision Advisor (Gemini fallback)",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        5712,
+        512
+      ],
+      "retryOnFail": false,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n \"type\": \"object\",\n \"properties\": {\n  \"answer\": {\n   \"type\": \"string\"\n  },\n  \"recommendation\": {\n   \"type\": \"string\"\n  },\n  \"confidence\": {\n   \"type\": \"string\",\n   \"enum\": [\n    \"low\",\n    \"medium\",\n    \"high\"\n   ]\n  },\n  \"actions\": {\n   \"type\": \"array\",\n   \"items\": {\n    \"type\": \"object\",\n    \"properties\": {\n     \"action\": {\n      \"type\": \"string\"\n     },\n     \"owner\": {\n      \"type\": \"string\"\n     },\n     \"risk\": {\n      \"type\": \"string\"\n     },\n     \"requires_approval\": {\n      \"type\": \"boolean\"\n     }\n    }\n   }\n  },\n  \"assumptions\": {\n   \"type\": \"array\",\n   \"items\": {\n    \"type\": \"string\"\n   }\n  }\n },\n \"required\": [\n  \"answer\",\n  \"recommendation\",\n  \"confidence\"\n ],\n \"additionalProperties\": false\n}"
+      },
+      "id": "2fd3d8f6-7998-5512-84cf-80f364ffe86f",
+      "name": "Decision Advisor Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        5504,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json.output ?? {};\nconst v = $('Critic Verdict').first().json;\nconst ev = v.evidence || {};\nconst lines = [d.answer || 'The decision engine could not produce an answer.'];\nif (d.recommendation) lines.push('*Recommendation:* ' + d.recommendation);\nif ((d.actions || []).length) lines.push('*Actions:* ' + d.actions.map(a => `${a.action}${a.requires_approval ? ' (needs approval)' : ''}`).join('; '));\nif (v.caveats.length) lines.push('*Caveats:* ' + v.caveats.slice(0, 4).join('; '));\nif (ev.data_period) lines.push(`Data period: ${ev.data_period.start} to ${ev.data_period.end}`);\nconst ctx = $('Context').first().json;\nreturn [{ json: { question: ctx.question, request_id: ctx.request_id, user_id: ctx.user_id, session_id: ctx.session_id, channel: 'n8n',\n  answer: lines.join('\\n').slice(0, 19000), status: d.answer ? 'ok' : 'llm_error', confidence: d.confidence ?? 'low',\n  route: $('Plan').first().json.route, critic: v.critic.verdict, rounds: v.round - 1, started: ctx.started } }];"
+      },
+      "id": "57476d14-2bd9-5521-99e5-e9b7c2b4be64",
+      "name": "Compose Answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5760,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/agent/finalize",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ question: $json.question, request_id: $json.request_id, user_id: $json.user_id, session_id: $json.session_id, channel: 'n8n', engine: 'n8n', answer: $json.answer, status: $json.status, tools_used: [$json.route], latency_ms: Date.now() - $json.started }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "e33e2f0b-f72d-5f0b-a53e-aea97b61f86f",
+      "name": "Finalize Answer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5984,
+        272
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $('Compose Answer').first().json;\nreturn [{ json: { ...$json, decision: { route: c.route, confidence: c.confidence, critic_verdict: c.critic, critic_rounds: c.rounds, request_id: c.request_id } } }];"
+      },
+      "id": "4f8a6bf8-74f7-5336-a2ef-c39bed04c04f",
+      "name": "Build Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6208,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "9f4cd1e3-2154-5deb-abba-4772d8431a7c",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        6432,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/agent/finalize",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ question: $('Context').first().json.question, request_id: $('Context').first().json.request_id, user_id: $('Context').first().json.user_id, session_id: $('Context').first().json.session_id, channel: 'n8n', engine: 'n8n', answer: $json.reply, status: 'blocked' }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "e2502fad-51cd-5b25-8693-9afff86483c2",
+      "name": "Finalize Blocked",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        912,
+        528
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-08', status: $('Compose Answer').first().json.status === 'ok' ? 'success' : 'error', trigger: 'webhook', duration_ms: Date.now() - $('Context').first().json.started, details: { route: $('Compose Answer').first().json.route, critic: $('Compose Answer').first().json.critic, rounds: $('Compose Answer').first().json.rounds } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "c934b3b4-9043-5701-8423-998714a42db2",
+      "name": "Log Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6640,
+        272
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "b7b45cf0-f86f-5956-935d-e531583d6998",
+      "name": "Respond Blocked",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Failed node -> /errors/report body. The API classifies it (retryable or not) and redacts secrets and PII again.\nreturn $input.all().map(it => {\n  const e = it.json.error ?? it.json;\n  const msg = typeof e === 'string' ? e : (e.message || e.description || JSON.stringify(e));\n  const code = Number(e.httpCode ?? e.status ?? e.statusCode);\n  return { json: {\n    source: 'n8n', service: 'n8n', workflow: 'WF-08',\n    operation: String((e.node && e.node.name) || e.name || 'node').slice(0, 100),\n    message: String(msg).slice(0, 1500), error_type: String(e.name || 'NodeApiError').slice(0, 100),\n    ...(code >= 100 && code <= 599 ? { status_code: code } : {}),\n    correlation_id: `n8n:${$workflow.id}:${$execution.id}`.slice(0, 80),\n    context: { execution_id: String($execution.id), handled: true },\n  } };\n});"
+      },
+      "id": "16cf2633-954b-56c4-8070-92de6a739739",
+      "name": "Prepare Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/errors/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "53a78d29-be7b-5135-a38b-8d7ffa6b897e",
+      "name": "Report Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        432,
+        1008
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-08', status: 'error', trigger: 'error-branch', duration_ms: null, details: { error_id: $json.error_id, category: $json.category, retryable: $json.retryable } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "86ff18f1-17b4-57cd-bf17-ccc30453b006",
+      "name": "Log Failed Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        1008
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'workflow_failed', message: 'The request could not be completed; the failure was reported.', correlation_id: $('Prepare Error').first().json.correlation_id }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "212fb590-5f8f-5fff-a601-12a9d704c2fe",
+      "name": "Respond Failure",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        432,
+        1168
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Intent Router Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Intent Router",
+            "type": "ai_outputParser",
+            "index": 0
+          },
+          {
+            "node": "Intent Router (Gemini fallback)",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Intent Router",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "SQL Writer",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Data Analyst",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Business Critic",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Decision Advisor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Intent Router (Gemini fallback)",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "SQL Writer (Gemini fallback)",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Data Analyst (Gemini fallback)",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Business Critic (Gemini fallback)",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Decision Advisor (Gemini fallback)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intent Router": {
+      "main": [
+        [
+          {
+            "node": "Plan",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Intent Router (Gemini fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intent Router (Gemini fallback)": {
+      "main": [
+        [
+          {
+            "node": "Plan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SQL Writer Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "SQL Writer",
+            "type": "ai_outputParser",
+            "index": 0
+          },
+          {
+            "node": "SQL Writer (Gemini fallback)",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SQL Writer": {
+      "main": [
+        [
+          {
+            "node": "Carry SQL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SQL Writer (Gemini fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Analyst Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Data Analyst",
+            "type": "ai_outputParser",
+            "index": 0
+          },
+          {
+            "node": "Data Analyst (Gemini fallback)",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Analyst": {
+      "main": [
+        [
+          {
+            "node": "Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Data Analyst (Gemini fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Business Critic Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Business Critic",
+            "type": "ai_outputParser",
+            "index": 0
+          },
+          {
+            "node": "Business Critic (Gemini fallback)",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Business Critic": {
+      "main": [
+        [
+          {
+            "node": "Critic Verdict",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Business Critic (Gemini fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Business Critic (Gemini fallback)": {
+      "main": [
+        [
+          {
+            "node": "Critic Verdict",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision Advisor Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Decision Advisor",
+            "type": "ai_outputParser",
+            "index": 0
+          },
+          {
+            "node": "Decision Advisor (Gemini fallback)",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision Advisor": {
+      "main": [
+        [
+          {
+            "node": "Compose Answer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Decision Advisor (Gemini fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision Advisor (Gemini fallback)": {
+      "main": [
+        [
+          {
+            "node": "Compose Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision Webhook": {
+      "main": [
+        [
+          {
+            "node": "Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Context": {
+      "main": [
+        [
+          {
+            "node": "Safety Precheck",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Safety Precheck": {
+      "main": [
+        [
+          {
+            "node": "Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Allowed?": {
+      "main": [
+        [
+          {
+            "node": "Intent Router",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Finalize Blocked",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalize Blocked": {
+      "main": [
+        [
+          {
+            "node": "Respond Blocked",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan": {
+      "main": [
+        [
+          {
+            "node": "Route Question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Question": {
+      "main": [
+        [
+          {
+            "node": "Get Schema",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "ML Tool?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Search Docs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "What-If Simulation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Schema",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Out of Scope",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Schema": {
+      "main": [
+        [
+          {
+            "node": "Prepare SQL Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare SQL Request": {
+      "main": [
+        [
+          {
+            "node": "SQL Writer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SQL Writer (Gemini fallback)": {
+      "main": [
+        [
+          {
+            "node": "Carry SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Carry SQL": {
+      "main": [
+        [
+          {
+            "node": "SQL Security Validator (API guard)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SQL Security Validator (API guard)": {
+      "main": [
+        [
+          {
+            "node": "SQL Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SQL Result": {
+      "main": [
+        [
+          {
+            "node": "SQL OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SQL OK?": {
+      "main": [
+        [
+          {
+            "node": "SQL Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Attempts Left?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attempts Left?": {
+      "main": [
+        [
+          {
+            "node": "Prepare SQL Retry",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "SQL Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare SQL Retry": {
+      "main": [
+        [
+          {
+            "node": "SQL Writer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SQL Evidence": {
+      "main": [
+        [
+          {
+            "node": "Also Needs Forecast?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Also Needs Forecast?": {
+      "main": [
+        [
+          {
+            "node": "Combined Forecast",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Analyst Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combined Forecast": {
+      "main": [
+        [
+          {
+            "node": "Add Forecast",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Forecast": {
+      "main": [
+        [
+          {
+            "node": "Analyst Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ML Tool?": {
+      "main": [
+        [
+          {
+            "node": "ML Forecast",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "ML Churn",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "ML Anomalies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ML Forecast": {
+      "main": [
+        [
+          {
+            "node": "Tool Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ML Churn": {
+      "main": [
+        [
+          {
+            "node": "Tool Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ML Anomalies": {
+      "main": [
+        [
+          {
+            "node": "Tool Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Docs": {
+      "main": [
+        [
+          {
+            "node": "Tool Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What-If Simulation": {
+      "main": [
+        [
+          {
+            "node": "Tool Evidence",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tool Evidence": {
+      "main": [
+        [
+          {
+            "node": "Analyst Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Out of Scope": {
+      "main": [
+        [
+          {
+            "node": "Analyst Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyst Input": {
+      "main": [
+        [
+          {
+            "node": "Data Analyst",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Analyst (Gemini fallback)": {
+      "main": [
+        [
+          {
+            "node": "Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analysis": {
+      "main": [
+        [
+          {
+            "node": "Business Critic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Critic Verdict": {
+      "main": [
+        [
+          {
+            "node": "Needs Revision?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs Revision?": {
+      "main": [
+        [
+          {
+            "node": "Analyst Input",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Decision Advisor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Answer": {
+      "main": [
+        [
+          {
+            "node": "Finalize Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalize Answer": {
+      "main": [
+        [
+          {
+            "node": "Build Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Response": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error": {
+      "main": [
+        [
+          {
+            "node": "Log Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Cairo",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "tY8EmXd1RsR6VYej"
+  },
+  "nodeGroups": []
+}

@@ -1,0 +1,587 @@
+{
+  "name": "04 - Daily Anomaly Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "a1838dd5-e7dc-55b5-81ea-750961e24e42",
+      "name": "Daily 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        384
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "3b6b16b8-629c-5465-bf3d-c25c28282802",
+      "name": "Simulate Anomaly (test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { started: Date.now(), body: {} } }];"
+      },
+      "id": "8956300d-db52-5ff2-8028-3046ba7f1ec8",
+      "name": "Real Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Demo: scales the last day's revenue/orders IN MEMORY (x0.25) on the API side.\n// Alerts are labelled [TEST DATA] and keyed TEST|drop|..., never mixed with real alerts.\nreturn [{ json: { started: Date.now(), body: { test_scenario: 'drop', reset_test: true } } }];"
+      },
+      "id": "f48a8d6b-994e-5fa6-8186-9a4b44814df1",
+      "name": "Test Run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/anomalies/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "80bbc00d-5adf-5b0d-9ef7-158373e089d1",
+      "name": "Detect Anomalies",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        480
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d9a8920d-7274-5256-b211-53a31fd038f8",
+              "leftValue": "={{ $json.pending_notification }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3aa533df-d32d-5a8e-8255-119ae1be1029",
+      "name": "New Alerts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "alerts",
+        "options": {}
+      },
+      "id": "caccfda0-8b8d-5b61-b209-7c614b435a98",
+      "name": "One Item per Alert",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        912,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a retail analytics assistant. Explain this anomaly to a manager in 2-3 sentences: what happened, the most likely drivers from the facts, and one concrete check to do. Use only these facts; do not invent numbers. If the facts start with [TEST DATA], say it is a simulated test alert.\n\nFacts: {{ $json.facts }}\nDrivers: {{ JSON.stringify($json.drivers) }}\nKnown calendar event: {{ $json.known_event || 'none' }}"
+      },
+      "id": "77c66cf9-1d53-57ad-ba85-3ce6d1186730",
+      "name": "Explain Alert",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1136,
+        176
+      ],
+      "retryOnFail": false,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "maxTokensToSample": 1500,
+          "temperature": 0.2
+        }
+      },
+      "id": "7405be45-4c68-519e-9173-cff13a105e22",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1136,
+        336
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Alert -> Slack blocks. Runs once per alert (item i of Explain Alert pairs with item i of the split).\nconst alerts = $('One Item per Alert').all();\nreturn $input.all().map((item, i) => {\n  const a = alerts[i].json;\n  const explanation = (item.json.text || '').trim() || a.facts;\n  const icon = { critical: ':rotating_light:', high: ':red_circle:', medium: ':large_orange_circle:' }[a.severity] || ':large_yellow_circle:';\n  const test = a.alert_key.startsWith('TEST|') ? ' [TEST DATA]' : '';\n  const pct = a.deviation_pct == null ? 'n/a' : `${a.deviation_pct > 0 ? '+' : ''}${Number(a.deviation_pct).toFixed(1)}%`;\n  const fmt = v => a.metric === 'cancellation_rate' ? `${Number(v).toFixed(2)}%` :\n    (['revenue', 'avg_order_value'].includes(a.metric) ? `£${Number(v).toLocaleString('en-GB', { maximumFractionDigits: 0 })}` : Number(v).toLocaleString('en-GB'));\n  const title = `${icon} ${a.severity.toUpperCase()} ${a.direction} in ${a.metric.replace(/_/g, ' ')} · ${a.scope} · ${a.alert_date}${test}`;\n  const blocks = [\n    { type: 'header', text: { type: 'plain_text', text: title.replace(/:[a-z_]+: /, '').slice(0, 150) } },\n    { type: 'section', fields: [\n      { type: 'mrkdwn', text: `*Observed*\\n${fmt(a.observed)}` }, { type: 'mrkdwn', text: `*Expected*\\n${fmt(a.expected)}` },\n      { type: 'mrkdwn', text: `*Deviation*\\n${pct}` }, { type: 'mrkdwn', text: `*Robust z*\\n${Number(a.robust_z).toFixed(1)}` } ] },\n    { type: 'section', text: { type: 'mrkdwn', text: explanation.slice(0, 2900) } },\n    { type: 'context', elements: [{ type: 'mrkdwn', text: `alert_key ${a.alert_key}` }] },\n  ];\n  return { json: { alert_key: a.alert_key, explanation, text: title, blocks } };\n});"
+      },
+      "id": "1a04f5ba-0e4e-5eca-a6be-1a8e88872111",
+      "name": "Format Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'C0000000000', text: $json.text, blocks: $json.blocks, unfurl_links: false }) }}",
+        "options": {}
+      },
+      "id": "7e3e8ea8-b8f3-5c8f-a589-413f001b45b9",
+      "name": "Post Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2064,
+        160
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://insightflow-api-r00z.onrender.com/anomalies/{{ encodeURIComponent($('Format Alert').item.json.alert_key) }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ explanation: $('Format Alert').item.json.explanation, notified: $json.ok === true }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "5ced6588-ef37-5af5-ae25-bc15314d99d0",
+      "name": "Mark Notified",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2288,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-04', status: 'success', trigger: 'schedule', duration_ms: null, details: { detected: $('Detect Anomalies').first().json.detected, sent: $('Mark Notified').all().length, test_data: $('Detect Anomalies').first().json.test_data } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "3e3f4b64-4649-51a4-b2f3-44fb7599f5c1",
+      "name": "Log Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2496,
+        144
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-04', status: 'success', trigger: 'schedule', duration_ms: null, details: { detected: $json.detected, sent: 0, status: $json.status, date: $json.date } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "d43b0159-2a29-53ed-86f0-37739e4490ab",
+      "name": "Log No Alerts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        912,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a retail analytics assistant. Explain this anomaly to a manager in 2-3 sentences: what happened, the most likely drivers from the facts, and one concrete check to do. Use only these facts; do not invent numbers. If the facts start with [TEST DATA], say it is a simulated test alert.\n\nFacts: {{ $json.facts }}\nDrivers: {{ JSON.stringify($json.drivers) }}\nKnown calendar event: {{ $json.known_event || 'none' }}"
+      },
+      "id": "f6bef47e-23fe-5703-8f0e-80f8564c98fa",
+      "name": "Explain Alert (Gemini fallback)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1488,
+        272
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-latest",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "fb9e5075-4a17-512c-aa96-3e7ed70e2e31",
+      "name": "Explain Alert Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1488,
+        432
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Failed node -> /errors/report body. The API classifies it (retryable or not) and redacts secrets and PII again.\nreturn $input.all().map(it => {\n  const e = it.json.error ?? it.json;\n  const msg = typeof e === 'string' ? e : (e.message || e.description || JSON.stringify(e));\n  const code = Number(e.httpCode ?? e.status ?? e.statusCode);\n  return { json: {\n    source: 'n8n', service: 'n8n', workflow: 'WF-04',\n    operation: String((e.node && e.node.name) || e.name || 'node').slice(0, 100),\n    message: String(msg).slice(0, 1500), error_type: String(e.name || 'NodeApiError').slice(0, 100),\n    ...(code >= 100 && code <= 599 ? { status_code: code } : {}),\n    correlation_id: `n8n:${$workflow.id}:${$execution.id}`.slice(0, 80),\n    context: { execution_id: String($execution.id), handled: true },\n  } };\n});"
+      },
+      "id": "65948679-a08a-586c-ac7e-029a60b31171",
+      "name": "Prepare Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1840,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/errors/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "9f89c762-2f9c-5cb2-af22-1f4d95077236",
+      "name": "Report Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2064,
+        496
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-04', status: 'error', trigger: 'error-branch', duration_ms: null, details: { error_id: $json.error_id, category: $json.category, retryable: $json.retryable } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "26084757-64cc-5fab-9fe6-1078febbe979",
+      "name": "Log Failed Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2288,
+        496
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Daily 08:00": {
+      "main": [
+        [
+          {
+            "node": "Real Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simulate Anomaly (test)": {
+      "main": [
+        [
+          {
+            "node": "Test Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Real Run": {
+      "main": [
+        [
+          {
+            "node": "Detect Anomalies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Test Run": {
+      "main": [
+        [
+          {
+            "node": "Detect Anomalies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Anomalies": {
+      "main": [
+        [
+          {
+            "node": "New Alerts?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Alerts?": {
+      "main": [
+        [
+          {
+            "node": "One Item per Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log No Alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One Item per Alert": {
+      "main": [
+        [
+          {
+            "node": "Explain Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explain Alert": {
+      "main": [
+        [
+          {
+            "node": "Format Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Explain Alert (Gemini fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Alert": {
+      "main": [
+        [
+          {
+            "node": "Post Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Alert": {
+      "main": [
+        [
+          {
+            "node": "Mark Notified",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Notified": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Explain Alert",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explain Alert Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Explain Alert (Gemini fallback)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explain Alert (Gemini fallback)": {
+      "main": [
+        [
+          {
+            "node": "Format Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error": {
+      "main": [
+        [
+          {
+            "node": "Log Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Cairo",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "tY8EmXd1RsR6VYej"
+  },
+  "nodeGroups": []
+}

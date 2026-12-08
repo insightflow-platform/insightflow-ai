@@ -1,0 +1,848 @@
+{
+  "name": "15 - Automated Root Cause Investigation",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "eee45643-7a0a-5ae1-adcf-10b370117c8d",
+      "name": "Called by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "insightflow-rootcause",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "7bebe2da-cd4b-5b4c-afcf-204ac2a02c36",
+      "name": "Root Cause Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        304
+      ],
+      "webhookId": "be3e6584-ad68-5b7b-a9b3-8b2ad72a230d"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "15 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "e994e536-ea5c-5dbd-b932-a650a2a5b5e1",
+      "name": "Daily 08:15 anomaly follow-up",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/anomalies",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "days",
+              "value": "2"
+            },
+            {
+              "name": "limit",
+              "value": "20"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "85530db6-d17e-58f1-ad4f-4265d9b15c6e",
+      "name": "Recent Anomalies",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        512
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Follow up the strongest revenue anomaly of the last 2 days: that day vs the 28 days before it.\nconst a = ($json.items || []).filter(x => x.metric === 'revenue' && x.scope === 'company' && ['high', 'critical', 'medium'].includes(x.severity))\n  .sort((p, q) => Math.abs(q.robust_z) - Math.abs(p.robust_z))[0];\nif (!a) return [];\nconst d = new Date(a.alert_date + 'T00:00:00Z'), iso = x => x.toISOString().slice(0, 10), add = (x, n) => new Date(x.getTime() + n * 86400000);\nreturn [{ json: { via: 'schedule', metric: 'revenue', start: a.alert_date, end: a.alert_date, compare_start: iso(add(d, -28)), compare_end: iso(add(d, -1)), alert_key: a.alert_key } }];"
+      },
+      "id": "7d3a039a-2809-5b97-a8ca-a12ea859811b",
+      "name": "Pick Anomaly",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Three entry points -> one request: sub-workflow call, webhook body, scheduled anomaly follow-up.\nconst j = $json;\nconst via = j.body !== undefined ? 'webhook' : (j.via === 'schedule' ? 'schedule' : 'sub');\nconst b = j.body ?? j;\nconst metric = ['revenue', 'orders', 'units', 'est_profit'].includes(b.metric) ? b.metric : 'revenue';\nconst q = new URLSearchParams({ metric });\nfor (const k of ['start', 'end', 'compare_start', 'compare_end']) if (/^\\d{4}-\\d{2}-\\d{2}$/.test(String(b[k] ?? ''))) q.set(k, b[k]);\nreturn [{ json: { via, metric, qs: q.toString(), incident_id: b.incident_id ? Number(b.incident_id) : null, alert_key: b.alert_key ?? null, started: Date.now() } }];"
+      },
+      "id": "eb415920-8e07-5c45-849f-233afbf254b9",
+      "name": "Normalise",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://insightflow-api-r00z.onrender.com/root-cause?{{ $json.qs }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "018ce3d7-88a5-5305-8921-f78df669e7ea",
+      "name": "Get Root Cause",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        304
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Separate arithmetic (confirmed) from correlation (hypotheses). Only 'confirmed' items are stated as fact.\nconst r = $json;\nconst n = $('Normalise').first().json;\nconst tot = r.confirmed.total;\nconst drivers = [];\nfor (const d of r.confirmed.decompositions) {\n  const top = (d.items || []).slice().sort((a, b) => Math.abs(b.change) - Math.abs(a.change))[0];\n  if (top) drivers.push({ dimension: d.dimension, name: top.name, change: top.change, share_of_change_pct: top.share_of_change_pct });\n}\nconst hyp = (r.hypotheses || []).map(h => ({ hypothesis: h.hypothesis, status: h.status, test: h.test }));\nconst facts = { metric: r.metric, windows: r.windows, total: tot, confirmed_top_drivers: drivers, all_reconcile: r.confirmed.all_reconcile, hypotheses: hyp };\nconst dir = tot.change >= 0 ? 'rose' : 'fell';\nconst deterministic = `${r.metric} ${dir} ${tot.change_pct}% (GBP ${Math.round(tot.change).toLocaleString('en-GB')}) between ${r.windows.comparison.start}..${r.windows.comparison.end} and ${r.windows.current.start}..${r.windows.current.end}. ` +\n  `Largest confirmed contributors: ${drivers.slice(0, 3).map(d => `${d.dimension}: ${d.name}`).join('; ')}. ${hyp.length} unverified hypothes(es) listed separately.`;\nreturn [{ json: { facts, deterministic, via: n.via, incident_id: n.incident_id, started: n.started } }];"
+      },
+      "id": "2cd2d578-7644-54f4-a857-423b5a50614e",
+      "name": "Evaluate Findings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Explain this root-cause analysis to a manager in at most 4 sentences. State only the CONFIRMED decomposition as fact (use its numbers); introduce hypotheses with 'possibly' and never as cause. Do not invent numbers.\\nFacts: {{ JSON.stringify($json.facts) }}"
+      },
+      "id": "2e6b2ce4-b882-5bee-adde-a1021c157bbb",
+      "name": "Explain Findings",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1328,
+        304
+      ],
+      "retryOnFail": false,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "maxTokensToSample": 1500,
+          "temperature": 0.2
+        }
+      },
+      "id": "bb4dc0e7-96aa-5ad2-b765-d7547ad6de6d",
+      "name": "Explain Findings Groq",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1328,
+        480
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Explain this root-cause analysis to a manager in at most 4 sentences. State only the CONFIRMED decomposition as fact (use its numbers); introduce hypotheses with 'possibly' and never as cause. Do not invent numbers.\\nFacts: {{ JSON.stringify($json.facts) }}"
+      },
+      "id": "081f463e-d99d-5d80-96ff-eb349733b78c",
+      "name": "Explain Findings (Gemini fallback)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1600,
+        464
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-latest",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "746df227-754f-5305-bfa1-cd803eff521c",
+      "name": "Explain Findings Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        656
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $('Evaluate Findings').first().json;\nconst llm = ($json.text || '').trim();\nreturn [{ json: { incident_id: e.incident_id, via: e.via, started: e.started, metric: e.facts.metric, windows: e.facts.windows, total: e.facts.total,\n  confirmed: e.facts.confirmed_top_drivers, hypotheses: e.facts.hypotheses, all_reconcile: e.facts.all_reconcile,\n  explanation: llm || e.deterministic, explanation_source: llm ? 'llm' : 'template' } }];"
+      },
+      "id": "85bbc88d-575a-5436-8d1b-90b3184089dd",
+      "name": "Compose",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "14543315-9e45-5861-bff0-052bd7a4cdd9",
+              "leftValue": "={{ !!($json.incident_id) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f8d95c48-91ee-5a48-9e03-97fd6c044dff",
+      "name": "Linked Incident?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1824,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://insightflow-api-r00z.onrender.com/incidents/{{ $json.incident_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "3f55d2ee-213d-5d56-b04c-f69a5537da31",
+      "name": "Get Incident",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2048,
+        112
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d8a4d7af-e41d-5444-90e0-c365c0a69b3a",
+              "leftValue": "={{ !!(($json.allowed_transitions || []).includes('investigating')) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "594fb9eb-26f4-5390-8d37-58ee86c0f85e",
+      "name": "Can Start Investigation?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2272,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://insightflow-api-r00z.onrender.com/incidents/{{ $('Compose').first().json.incident_id }}/transition",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ to: 'investigating', note: 'WF-15 root cause: ' + $('Compose').first().json.explanation.slice(0, 300) }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "cd1c0e97-b441-5d1c-8bf1-6efa1395c7ff",
+      "name": "Mark Investigating",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2480,
+        32
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $('Compose').first().json;\nreturn [{ json: { ...c, investigated: true } }];"
+      },
+      "id": "bbc58db1-29c2-557e-90a0-ac9d15d2e1b8",
+      "name": "Build Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-15', status: 'success', trigger: 'webhook', duration_ms: null, details: { metric: $json.metric, incident_id: $json.incident_id, explanation_source: $json.explanation_source, reconciles: $json.all_reconcile } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "941d6b6d-c967-5942-9aff-651d05ed9732",
+      "name": "Log Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2912,
+        320
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "865efb9a-3a43-5add-8ae3-75e2d6295e1e",
+              "leftValue": "={{ !!($('Build Result').first().json.via === 'webhook') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6d3ffdff-4610-5b0a-a051-73f414eeca72",
+      "name": "Via Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3136,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($('Build Result').first().json) }}",
+        "options": {}
+      },
+      "id": "83ac28ee-6391-51e3-978f-dce7b2b02e2a",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3344,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: $('Build Result').first().json }];"
+      },
+      "id": "d65f0109-6140-5519-b8d4-a5d35d587475",
+      "name": "Return Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3344,
+        416
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Failed node -> /errors/report body. The API classifies it (retryable or not) and redacts secrets and PII again.\nreturn $input.all().map(it => {\n  const e = it.json.error ?? it.json;\n  const msg = typeof e === 'string' ? e : (e.message || e.description || JSON.stringify(e));\n  const code = Number(e.httpCode ?? e.status ?? e.statusCode);\n  return { json: {\n    source: 'n8n', service: 'n8n', workflow: 'WF-15',\n    operation: String((e.node && e.node.name) || e.name || 'node').slice(0, 100),\n    message: String(msg).slice(0, 1500), error_type: String(e.name || 'NodeApiError').slice(0, 100),\n    ...(code >= 100 && code <= 599 ? { status_code: code } : {}),\n    correlation_id: `n8n:${$workflow.id}:${$execution.id}`.slice(0, 80),\n    context: { execution_id: String($execution.id), handled: true },\n  } };\n});"
+      },
+      "id": "8cfe5748-5a3b-5b7b-83cc-46a49978098f",
+      "name": "Prepare Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        784
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/errors/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "c80c22e3-76ed-5044-9ab6-1de5306502c7",
+      "name": "Report Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        432,
+        784
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-15', status: 'error', trigger: 'error-branch', duration_ms: null, details: { error_id: $json.error_id, category: $json.category, retryable: $json.retryable } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "69d323f3-deaa-59a3-ac71-e57aa10680fd",
+      "name": "Log Failed Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        784
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'workflow_failed', message: 'The request could not be completed; the failure was reported.', correlation_id: $('Prepare Error').first().json.correlation_id }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "c38ee5e6-f19a-598c-9a4d-361c0c3acfb8",
+      "name": "Respond Failure",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        432,
+        944
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Explain Findings Groq": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Explain Findings",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explain Findings Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Explain Findings (Gemini fallback)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explain Findings": {
+      "main": [
+        [
+          {
+            "node": "Compose",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Explain Findings (Gemini fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explain Findings (Gemini fallback)": {
+      "main": [
+        [
+          {
+            "node": "Compose",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Called by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Normalise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Root Cause Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 08:15 anomaly follow-up": {
+      "main": [
+        [
+          {
+            "node": "Recent Anomalies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recent Anomalies": {
+      "main": [
+        [
+          {
+            "node": "Pick Anomaly",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Anomaly": {
+      "main": [
+        [
+          {
+            "node": "Normalise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalise": {
+      "main": [
+        [
+          {
+            "node": "Get Root Cause",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Root Cause": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Findings",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Findings": {
+      "main": [
+        [
+          {
+            "node": "Explain Findings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose": {
+      "main": [
+        [
+          {
+            "node": "Linked Incident?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Linked Incident?": {
+      "main": [
+        [
+          {
+            "node": "Get Incident",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Incident": {
+      "main": [
+        [
+          {
+            "node": "Can Start Investigation?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can Start Investigation?": {
+      "main": [
+        [
+          {
+            "node": "Mark Investigating",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Investigating": {
+      "main": [
+        [
+          {
+            "node": "Build Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Result",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Result": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Run": {
+      "main": [
+        [
+          {
+            "node": "Via Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Via Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error": {
+      "main": [
+        [
+          {
+            "node": "Log Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Cairo",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "tY8EmXd1RsR6VYej"
+  },
+  "nodeGroups": []
+}

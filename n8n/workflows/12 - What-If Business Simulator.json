@@ -1,0 +1,546 @@
+{
+  "name": "12 - What-If Business Simulator",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "insightflow-whatif",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "8c8cb090-a8c3-5c50-bf32-0aa52b82deed",
+      "name": "What-If Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        448
+      ],
+      "webhookId": "43c39135-2d98-5ee5-b324-4826eaf8cd85"
+    },
+    {
+      "parameters": {},
+      "id": "3c650ce9-e934-5e50-9c21-53c1f15dcefe",
+      "name": "Example Scenario (-10% demand)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// body: { demand_change_pct, discount_pct, horizon_days, elasticity?, market_change_pct? }. Ranges match the API.\nconst hasBody = $json.body !== undefined;\nconst b = hasBody ? ($json.body ?? {}) : { demand_change_pct: -10, discount_pct: 5, horizon_days: 28 };\nconst num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };\nconst body = { target: b.target === 'units' ? 'units' : 'revenue', horizon_days: Math.round(num(b.horizon_days, 1, 56, 30)),\n  demand_change_pct: num(b.demand_change_pct, -90, 200, 0), discount_pct: num(b.discount_pct, 0, 60, 0), market_change_pct: b.market_change_pct ?? {} };\nif (b.elasticity !== undefined && b.elasticity !== null) body.elasticity = num(b.elasticity, -10, 0, -1);\nreturn [{ json: { body, via: hasBody ? 'webhook' : 'manual', started: Date.now() } }];"
+      },
+      "id": "4b041d1c-8f47-59a7-80ff-fb8e108f73af",
+      "name": "Normalise Inputs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        544
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/whatif/simulate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "b723f355-4e75-507a-b20c-6742b9e6c9b2",
+      "name": "Simulate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        544
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $json;\nconst fm = n => Number(n).toLocaleString('en-GB', { maximumFractionDigits: 0 });\nconst d = r.delta_vs_baseline || {};\nconst facts = { simulated: r.simulated, inputs: r.inputs, horizon_days: r.horizon_days, target: r.target, unit: r.unit, baseline_total: r.baseline.total, scenario_total: r.scenario.total,\n  optimistic_total: r.optimistic.total, pessimistic_total: r.pessimistic.total, delta: d, band: r.uncertainty_band, estimated_profit: r.estimated_profit,\n  assumptions: r.assumptions, correlational_note: r.correlational_note };\nconst text = `SIMULATED what-if (${r.horizon_days} days, ${r.target}): baseline ${fm(r.baseline.total)}, scenario ${fm(r.scenario.total)} (${d.pct > 0 ? '+' : ''}${d.pct}% / ${fm(d.absolute)}), ` +\n  `range ${fm(r.pessimistic.total)} to ${fm(r.optimistic.total)}. ${r.correlational_note}`;\nreturn [{ json: { facts, deterministic_text: text, via: $('Normalise Inputs').first().json.via, started: $('Normalise Inputs').first().json.started } }];"
+      },
+      "id": "0a43e77a-70aa-5fae-8481-19fe6f026926",
+      "name": "Summarise Scenario",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You explain a SIMULATED what-if result to a manager in 3 short sentences. Use ONLY these facts; never invent numbers; say it is simulated and correlational, not causal; mention the uncertainty range.\\nFacts: {{ JSON.stringify($json.facts) }}"
+      },
+      "id": "fc55ec69-59a1-5743-8fdd-5bc85a43d65c",
+      "name": "Explain Scenario",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        896,
+        304
+      ],
+      "retryOnFail": false,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "maxTokensToSample": 1500,
+          "temperature": 0.2
+        }
+      },
+      "id": "9e3cc1b7-3c18-5180-8162-25044c9d3bcc",
+      "name": "Explain Scenario Groq",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        960,
+        496
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You explain a SIMULATED what-if result to a manager in 3 short sentences. Use ONLY these facts; never invent numbers; say it is simulated and correlational, not causal; mention the uncertainty range.\\nFacts: {{ JSON.stringify($json.facts) }}"
+      },
+      "id": "e850b00f-3aba-59b1-8ed9-6628f31c5982",
+      "name": "Explain Scenario (Gemini fallback)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1248,
+        320
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-latest",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "173b3c9c-ed89-5474-901c-5d4df013067c",
+      "name": "Explain Scenario Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1312,
+        496
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $('Summarise Scenario').first().json;\nconst llm = ($json.text || '').trim();\nreturn [{ json: { simulated: true, explanation: llm || s.deterministic_text, explanation_source: llm ? 'llm' : 'template', ...s.facts, via: s.via, started: s.started } }];"
+      },
+      "id": "d76bc544-1713-5ed7-8a84-43b1e1df31da",
+      "name": "Compose Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "eb92f9c5-5b00-55e4-8606-887105ff95c3",
+              "leftValue": "={{ !!($json.via === 'webhook') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "36766b1e-9c56-5ed5-a02e-f1baddf51c55",
+      "name": "Via Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1824,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "a0341218-93be-5f50-8c09-339034b4cd15",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2048,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'C0000000000', text: $json.explanation, unfurl_links: false }) }}",
+        "options": {}
+      },
+      "id": "72c573e4-603b-51c2-ab49-773fa15ec92d",
+      "name": "Post Scenario (manual)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2048,
+        400
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-12', status: 'success', trigger: 'webhook', duration_ms: Date.now() - $('Normalise Inputs').first().json.started, details: { horizon_days: $('Compose Result').first().json.horizon_days, delta_pct: ($('Compose Result').first().json.delta || {}).pct, explanation_source: $('Compose Result').first().json.explanation_source } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "54433305-1e0a-52d7-aacb-596a181c2904",
+      "name": "Log Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2272,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Failed node -> /errors/report body. The API classifies it (retryable or not) and redacts secrets and PII again.\nreturn $input.all().map(it => {\n  const e = it.json.error ?? it.json;\n  const msg = typeof e === 'string' ? e : (e.message || e.description || JSON.stringify(e));\n  const code = Number(e.httpCode ?? e.status ?? e.statusCode);\n  return { json: {\n    source: 'n8n', service: 'n8n', workflow: 'WF-12',\n    operation: String((e.node && e.node.name) || e.name || 'node').slice(0, 100),\n    message: String(msg).slice(0, 1500), error_type: String(e.name || 'NodeApiError').slice(0, 100),\n    ...(code >= 100 && code <= 599 ? { status_code: code } : {}),\n    correlation_id: `n8n:${$workflow.id}:${$execution.id}`.slice(0, 80),\n    context: { execution_id: String($execution.id), handled: true },\n  } };\n});"
+      },
+      "id": "4cbfa18c-f143-5883-b307-e0a9cd67913f",
+      "name": "Prepare Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        816
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/errors/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "56e8a050-c800-5247-b70f-42236ad62f94",
+      "name": "Report Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        720
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-12', status: 'error', trigger: 'error-branch', duration_ms: null, details: { error_id: $json.error_id, category: $json.category, retryable: $json.retryable } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "dd339e72-cf21-5f39-85ef-b08ed9c657e2",
+      "name": "Log Failed Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1312,
+        720
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'workflow_failed', message: 'The request could not be completed; the failure was reported.', correlation_id: $('Prepare Error').first().json.correlation_id }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "e380d8f2-5dec-53a5-b45c-157cab784c00",
+      "name": "Respond Failure",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        912
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Explain Scenario Groq": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Explain Scenario",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explain Scenario Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Explain Scenario (Gemini fallback)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explain Scenario": {
+      "main": [
+        [
+          {
+            "node": "Compose Result",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Explain Scenario (Gemini fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Explain Scenario (Gemini fallback)": {
+      "main": [
+        [
+          {
+            "node": "Compose Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What-If Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalise Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Example Scenario (-10% demand)": {
+      "main": [
+        [
+          {
+            "node": "Normalise Inputs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalise Inputs": {
+      "main": [
+        [
+          {
+            "node": "Simulate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simulate": {
+      "main": [
+        [
+          {
+            "node": "Summarise Scenario",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise Scenario": {
+      "main": [
+        [
+          {
+            "node": "Explain Scenario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Result": {
+      "main": [
+        [
+          {
+            "node": "Via Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Via Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post Scenario (manual)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Scenario (manual)": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error": {
+      "main": [
+        [
+          {
+            "node": "Log Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Cairo",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "tY8EmXd1RsR6VYej"
+  },
+  "nodeGroups": []
+}

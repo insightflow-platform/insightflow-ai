@@ -1,0 +1,771 @@
+{
+  "name": "19 - Self-Healing Data & ML Pipeline",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "4f3bb80c-e2df-579b-aa77-f1a7b688be79",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Error Trigger payload -> the contract of POST /errors/report. The stack is not forwarded (only the message).\nconst p = $json;\nconst ex = p.execution || {}, wf = p.workflow || {}, er = ex.error || {};\nconst msg = String(er.message || er.description || 'unknown error').slice(0, 1500);\nconst m = msg.match(/\\b([1-5]\\d\\d)\\b/);\nconst label = (String(wf.name || '').match(/^(WF-\\d{2})/) || [])[1] || String(wf.name || 'unknown').slice(0, 40);\nreturn [{ json: { report: { source: 'n8n', service: 'n8n', workflow: String(wf.name || 'unknown').slice(0, 110), operation: String(ex.lastNodeExecuted || 'unknown').slice(0, 100),\n    message: msg, error_type: String(er.name || 'WorkflowError').slice(0, 100), ...(m ? { status_code: Number(m[1]) } : {}),\n    correlation_id: `n8n:${wf.id}:${ex.id}`.slice(0, 80), context: { execution_id: String(ex.id), execution_url: ex.url, mode: ex.mode, retry_of: ex.retryOf ?? null } },\n  label, correlation_id: `n8n:${wf.id}:${ex.id}`.slice(0, 80), execution_id: ex.id, workflow_id: wf.id, workflow_name: wf.name, node: ex.lastNodeExecuted, message: msg, retry_of: ex.retryOf ?? null, started: Date.now() } }];"
+      },
+      "id": "6c5716de-a07e-558c-904a-d7bccf8a3506",
+      "name": "Extract Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/errors/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.report) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "b784ef16-cff1-5f18-8aa3-fea0bbd1c40b",
+      "name": "Classify (API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        304
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The API itself is unreachable: classify conservatively here (retryable, high severity) so the error is still handled.\nconst c = $('Extract Context').first().json;\nreturn [{ json: { error_id: null, correlation_id: c.report.correlation_id, category: 'backend', severity: 'high', retryable: true, occurrences: 1, classified_by: 'local-fallback' } }];"
+      },
+      "id": "a834bcbf-8157-52b4-b2b8-478d52908ee8",
+      "name": "Local Classification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Retry only when: the API says retryable, attempts are within the category limit, and the workflow has no business side effects\n// (WF-16 approvals and WF-18 execution are never auto-retried; humans re-trigger them). Backoff 5/15/30/60/120 s with +-20% jitter.\nconst c = $('Extract Context').first().json;\nconst k = $json;\nconst max = { db_connectivity: 5, rate_limit: 5, timeout: 3, invalid_ai_output: 2, ml_inference: 2, webhook: 5, notification: 5, workflow: 3 };\nconst NO_AUTO_RETRY = ['WF-16', 'WF-18', 'WF-19'];\nconst occ = Number(k.occurrences || 1);\nlet reason = null;\nif (!k.retryable) reason = 'category ' + k.category + ' is not retryable';\nelse if (NO_AUTO_RETRY.includes(c.label)) reason = c.label + ' has business side effects: not auto-retried';\nelse if (!(max[k.category] > 0) || occ > max[k.category]) reason = 'retry budget used (' + occ + ' of ' + (max[k.category] || 0) + ')';\nelse if (!c.execution_id) reason = 'no execution id';\nconst base = [5, 15, 30, 60, 120][Math.min(occ - 1, 4)];\nconst delay = Math.round(base * (0.8 + Math.random() * 0.4));\nreturn [{ json: { ...c, class: { error_id: k.error_id, category: k.category, severity: k.severity, retryable: !!k.retryable, occurrences: occ, by: k.classified_by || 'api' },\n  eligible: reason === null, reason, delay_seconds: delay } }];"
+      },
+      "id": "ef1cdddb-dc92-56c7-b92e-876a86887e14",
+      "name": "Retry Eligibility",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ce511de0-1f51-510b-a68a-b4c5e6563084",
+              "leftValue": "={{ !!($json.eligible) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a2695d33-da28-5944-bd1c-9c2e03aabc3b",
+      "name": "Eligible for Retry?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1120,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ $json.delay_seconds }}"
+      },
+      "id": "184f7a3c-ad07-50b3-91d5-5bd53594fa84",
+      "name": "Backoff",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1344,
+        240
+      ],
+      "webhookId": "a7f73ce3-de2a-54f9-be2c-ef7cb6b9bf82"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://localhost:5678/api/v1/executions/{{ $json.execution_id }}/retry",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "n8nApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ loadWorkflow: true }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "73dc0dcc-7109-537a-bc57-d40beb41ec5c",
+      "name": "Retry Execution",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1568,
+        240
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "id": "d6398757-379f-51de-bbb9-e3b62b0162b6",
+      "name": "Settle",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        160
+      ],
+      "webhookId": "1086eaa9-409d-5fac-928b-fa182becbaf1"
+    },
+    {
+      "parameters": {
+        "url": "=http://localhost:5678/api/v1/executions/{{ $('Retry Execution').first().json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "n8nApi",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "1ace10d5-3006-5e05-a3c8-f9c1edddf77e",
+      "name": "Check Retry",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2016,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Recovered only if the retried execution finished successfully.\nconst e = $('Retry Eligibility').first().json;\nconst r = $json;\nconst status = r.status ?? (r.finished ? 'success' : 'unknown');\nconst recovered = status === 'success';\nreturn [{ json: { ...e, recovered, retry_execution: $('Retry Execution').first().json.id ?? null, retry_status: status,\n  action: recovered ? 'retried_recovered' : 'retried_failed' } }];"
+      },
+      "id": "42679c72-577e-51cd-a8e2-49d46b241d6c",
+      "name": "Validate Recovery",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d743d522-b03a-5940-8b03-827039cdccf3",
+              "leftValue": "={{ !!($json.recovered) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "30efa8d7-063b-5ea0-b631-241b7d23e71e",
+      "name": "Recovered?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2464,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Not recoverable automatically: record why. The entry is parked with POST /dlq (idempotent on workflow + execution id).\nconst e = $json.eligible !== undefined ? $json : $('Retry Eligibility').first().json;\nreturn [{ json: { ...e, recovered: false, action: e.action || 'dead_letter', dlq: { correlation_id: e.correlation_id, workflow: e.workflow_name, node: e.node,\n  category: e.class.category, reason: e.reason || ('automatic retry ' + (e.retry_status || 'failed')) } } }];"
+      },
+      "id": "1a4eba27-7e13-5ea5-9f2f-34f526fa5742",
+      "name": "Dead Letter",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/dlq",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: $json.dlq.workflow, execution_id: String($json.execution_id), workflow_id: $json.workflow_id, node: $json.node, reason: $json.dlq.reason, category: $json.dlq.category, error_id: $json.class.error_id, correlation_id: $json.correlation_id, retry_history: [{ attempts_seen: $json.class.occurrences, retry_execution: $json.retry_execution ?? null, retry_status: $json.retry_status ?? 'not_attempted', by: $json.class.by }], required_action: 'Check the failing node, fix the cause, then re-run the workflow by hand or resolve this entry in System Health & Recovery.' }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "4882646b-e27e-5c6c-91ec-75ba94075efd",
+      "name": "Enqueue DLQ",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2912,
+        336
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/dlq",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "pending"
+            },
+            {
+              "name": "limit",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "d7449db6-95d8-52d5-9c25-ed3295c34120",
+      "name": "Read DLQ",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3136,
+        336
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Dead Letter').first().json;\nconst q = $json.pending ?? 'n/a';\nconst sev = d.class.severity;\nconst text = `${sev === 'critical' ? ':rotating_light: ' : ''}Workflow failure not recovered: ${d.workflow_name} at node ${d.node}. Category ${d.class.category} (${sev}), ` +\n  `${d.dlq.reason}. Execution ${d.execution_id}. DLQ pending: ${q}. Correlation ${d.correlation_id}.`;\nreturn [{ json: { ...d, text, dlq_pending: q } }];"
+      },
+      "id": "2c3d6638-f8ae-5e67-9670-31db31001257",
+      "name": "Escalation Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3360,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'C0000000000', text: $json.text, unfurl_links: false }) }}",
+        "options": {}
+      },
+      "id": "ec02b1f1-1aff-5402-8ae0-8367571ea07e",
+      "name": "Escalate to Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3584,
+        336
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_SENDTO",
+        "subject": "=[System Alert] InsightFlow AI Pipeline Failure: {{ $('Escalation Message').first().json.workflow_name }}",
+        "message": "=<div style=\"margin:0;padding:24px 12px;background-color:#f4f6fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;\">\n  <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width:660px;margin:0 auto;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;\">\n    <tr>\n      <td style=\"background:linear-gradient(135deg,#0f172a 0%,#1e293b 55%,#991b1b 100%);padding:28px 32px;color:#ffffff;\">\n        <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\">\n          <tr>\n            <td style=\"font-size:20px;font-weight:700;\">InsightFlow <span style=\"font-weight:400;color:#fca5a5;\">AI</span></td>\n            <td align=\"right\">\n              <span style=\"display:inline-block;background-color:rgba(239,68,68,0.25);color:#fecaca;border:1px solid rgba(254,202,202,0.45);font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;letter-spacing:0.5px;\">● DLQ ESCALATION</span>\n            </td>\n          </tr>\n        </table>\n        <h1 style=\"margin:18px 0 6px 0;font-size:22px;line-height:1.3;font-weight:700;color:#ffffff;\">Unrecovered Workflow Failure</h1>\n        <p style=\"margin:0;font-size:13px;color:#cbd5e1;\">Slack delivery failed — escalated automatically via Gmail fallback.</p>\n      </td>\n    </tr>\n    <tr>\n      <td style=\"padding:26px 32px;\">\n        <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin-bottom:22px;text-align:center;\">\n          <tr>\n            <td width=\"32%\" style=\"background-color:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 6px;\">\n              <div style=\"font-size:11px;font-weight:700;color:#1d4ed8;\">1. DETECTED ✓</div>\n            </td>\n            <td width=\"2%\" style=\"color:#94a3b8;font-weight:700;\">→</td>\n            <td width=\"32%\" style=\"background-color:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 6px;\">\n              <div style=\"font-size:11px;font-weight:700;color:#dc2626;\">2. AUTO-RETRY ✗</div>\n            </td>\n            <td width=\"2%\" style=\"color:#94a3b8;font-weight:700;\">→</td>\n            <td width=\"32%\" style=\"background-color:#fffbeb;border:2px solid #d97706;border-radius:8px;padding:10px 6px;\">\n              <div style=\"font-size:11px;font-weight:700;color:#b45309;\">3. DLQ PARKED ●</div>\n            </td>\n          </tr>\n        </table>\n\n        <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;margin-bottom:20px;\">\n          <tr>\n            <td style=\"padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;color:#64748b;width:36%;\">WORKFLOW</td>\n            <td style=\"padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:13.5px;font-weight:700;color:#0f172a;\">{{ $('Escalation Message').first().json.workflow_name }}</td>\n          </tr>\n          <tr>\n            <td style=\"padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;color:#64748b;\">FAILING NODE</td>\n            <td style=\"padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:13.5px;color:#1e293b;\">{{ $('Escalation Message').first().json.node }}</td>\n          </tr>\n          <tr>\n            <td style=\"padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;color:#64748b;\">CATEGORY / SEVERITY</td>\n            <td style=\"padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:13.5px;\"><span style=\"display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background-color:#fee2e2;color:#b91c1c;\">{{ $('Escalation Message').first().json.class.category }} · {{ $('Escalation Message').first().json.class.severity }}</span></td>\n          </tr>\n          <tr>\n            <td style=\"padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;color:#64748b;\">EXECUTION ID</td>\n            <td style=\"padding:12px 16px;border-bottom:1px solid #e2e8f0;font-size:13px;font-family:monospace;color:#334155;\">{{ $('Escalation Message').first().json.execution_id }}</td>\n          </tr>\n          <tr>\n            <td style=\"padding:12px 16px;font-size:12px;font-weight:700;color:#64748b;\">DLQ PENDING</td>\n            <td style=\"padding:12px 16px;font-size:13.5px;font-weight:700;color:#dc2626;\">{{ $('Escalation Message').first().json.dlq_pending }}</td>\n          </tr>\n        </table>\n\n        <div style=\"background-color:#fef2f2;border:1px solid #fecaca;border-left:4px solid #dc2626;border-radius:10px;padding:16px 18px;margin-bottom:22px;\">\n          <div style=\"font-size:12px;font-weight:700;text-transform:uppercase;color:#b91c1c;margin-bottom:6px;\">Diagnostic Details</div>\n          <div style=\"font-size:13.5px;line-height:1.65;color:#7f1d1d;\">{{ ($('Escalation Message').first().json.text || '').replace(/:rotating_light:\\s*/g, '🚨 ').replace(/\\*\\*(.*?)\\*\\*/g, '<strong>$1</strong>').replace(/\\n/g, '<br>') }}</div>\n        </div>\n\n        <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\">\n          <tr>\n            <td style=\"border-radius:10px;background:linear-gradient(135deg,#2563eb 0%,#4f46e5 100%);\">\n              <a href=\"https://insightflow-ai-taupe.vercel.app/app/system-health\" target=\"_blank\" style=\"display:inline-block;padding:12px 24px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;\">Open System Health & DLQ →</a>\n            </td>\n          </tr>\n        </table>\n      </td>\n    </tr>\n    <tr>\n      <td style=\"background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 32px;font-size:12px;color:#64748b;text-align:center;\">\n        Self-Healing Pipeline · <strong>InsightFlow AI</strong> (WF-19) · Correlation: {{ $('Escalation Message').first().json.correlation_id }}\n      </td>\n    </tr>\n  </table>\n</div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "9886aea7-aa30-5aea-89c6-8201e28aec70",
+      "name": "Escalate by Gmail",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        3744,
+        480
+      ],
+      "webhookId": "2de83b00-625f-47f1-83e9-2ac832e5d1e4",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $('Validate Recovery').first().json;\nreturn [{ json: { ...e, text: `Auto-recovered: ${e.workflow_name} (execution ${e.execution_id}) succeeded on retry ${e.retry_execution}. Category ${e.class.category}.` } }];"
+      },
+      "id": "ce4fd7dd-48a3-56e8-898e-9f64696a69a4",
+      "name": "Resolve Notice",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2688,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'C0000000000', text: $json.text, unfurl_links: false }) }}",
+        "options": {}
+      },
+      "id": "d8837a65-4cde-52e7-9b90-7ea1b3c3d985",
+      "name": "Notify Recovery",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2912,
+        112
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/recovery/actions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ error_id: $('Resolve Notice').first().json.class.error_id, correlation_id: $('Resolve Notice').first().json.correlation_id, strategy: 'retry', status: 'succeeded', attempts: $('Resolve Notice').first().json.class.occurrences, details: { workflow: $('Resolve Notice').first().json.workflow_name, execution_id: String($('Resolve Notice').first().json.execution_id), retry_execution: $('Resolve Notice').first().json.retry_execution } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "2ea00703-e5a4-5025-9616-27477600fe31",
+      "name": "Record Recovery",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3136,
+        112
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-19', status: 'success', trigger: 'error-workflow', duration_ms: null, details: { action: 'retried_recovered', source_workflow: $('Resolve Notice').first().json.workflow_name, category: $('Resolve Notice').first().json.class.category, correlation_id: $('Resolve Notice').first().json.correlation_id, retry_execution: $('Resolve Notice').first().json.retry_execution } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "6a81ab94-7f21-58e2-a755-b347e83b6bf8",
+      "name": "Audit Recovered",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3360,
+        112
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/recovery/actions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ error_id: $('Escalation Message').first().json.class.error_id, correlation_id: $('Escalation Message').first().json.correlation_id, strategy: 'dead_letter', status: 'failed', attempts: $('Escalation Message').first().json.class.occurrences, details: { workflow: $('Escalation Message').first().json.workflow_name, execution_id: String($('Escalation Message').first().json.execution_id), reason: $('Escalation Message').first().json.dlq.reason, escalated: true } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "fe5f47b6-8f1c-572c-96ec-9fa675cc79bc",
+      "name": "Record Escalation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3888,
+        320
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-19', status: 'error', trigger: 'error-workflow', duration_ms: null, details: { action: $('Escalation Message').first().json.action, source_workflow: $('Escalation Message').first().json.workflow_name, category: $('Escalation Message').first().json.class.category, severity: $('Escalation Message').first().json.class.severity, correlation_id: $('Escalation Message').first().json.correlation_id, dlq: $('Escalation Message').first().json.dlq } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "de971b47-d88a-5827-b422-52aa6aa73aa7",
+      "name": "Audit Escalated",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4128,
+        320
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Extract Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Context": {
+      "main": [
+        [
+          {
+            "node": "Classify (API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify (API)": {
+      "main": [
+        [
+          {
+            "node": "Retry Eligibility",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Local Classification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry Eligibility": {
+      "main": [
+        [
+          {
+            "node": "Eligible for Retry?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Local Classification": {
+      "main": [
+        [
+          {
+            "node": "Retry Eligibility",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Eligible for Retry?": {
+      "main": [
+        [
+          {
+            "node": "Backoff",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dead Letter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backoff": {
+      "main": [
+        [
+          {
+            "node": "Retry Execution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry Execution": {
+      "main": [
+        [
+          {
+            "node": "Settle",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dead Letter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settle": {
+      "main": [
+        [
+          {
+            "node": "Check Retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Retry": {
+      "main": [
+        [
+          {
+            "node": "Validate Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Recovery": {
+      "main": [
+        [
+          {
+            "node": "Recovered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recovered?": {
+      "main": [
+        [
+          {
+            "node": "Resolve Notice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Dead Letter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolve Notice": {
+      "main": [
+        [
+          {
+            "node": "Notify Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify Recovery": {
+      "main": [
+        [
+          {
+            "node": "Record Recovery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Recovery": {
+      "main": [
+        [
+          {
+            "node": "Audit Recovered",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dead Letter": {
+      "main": [
+        [
+          {
+            "node": "Enqueue DLQ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enqueue DLQ": {
+      "main": [
+        [
+          {
+            "node": "Read DLQ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read DLQ": {
+      "main": [
+        [
+          {
+            "node": "Escalation Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalation Message": {
+      "main": [
+        [
+          {
+            "node": "Escalate to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalate to Slack": {
+      "main": [
+        [
+          {
+            "node": "Record Escalation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalate by Gmail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalate by Gmail": {
+      "main": [
+        [
+          {
+            "node": "Record Escalation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Escalation": {
+      "main": [
+        [
+          {
+            "node": "Audit Escalated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Cairo",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "nodeGroups": []
+}

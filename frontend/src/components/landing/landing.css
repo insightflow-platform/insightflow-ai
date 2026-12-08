@@ -1,0 +1,148 @@
+/* Landing-only styles. Tokens come from src/index.css; nothing here is shared with the app. */
+
+/* Small glass tile that carries a brand mark. */
+.lp-tile {
+  border-radius: 28%;
+  background:
+    linear-gradient(180deg, rgb(var(--glass-edge) / calc(var(--glass-edge-a) * 0.5)), transparent 55%),
+    rgb(var(--glass) / calc(var(--glass-a) + 0.25));
+  border: 1px solid rgb(var(--line) / 0.8);
+  box-shadow: inset 0 1px 0 rgb(var(--glass-edge) / var(--glass-edge-a)), 0 10px 30px -14px rgb(var(--bg) / 0.9),
+    0 6px 18px -10px rgb(17 17 26 / 0.25);
+}
+
+/* The core is the largest planet of the same family: glossy indigo sphere, rim light, slow inner drift, soft glow. */
+.lp-core { position: absolute; border-radius: 9999px; }
+.lp-core-halo {
+  position: absolute; inset: -55%; border-radius: 9999px; pointer-events: none;
+  background: radial-gradient(closest-side, rgb(83 82 237 / 0.34), rgb(63 184 245 / 0.12) 50%, transparent 100%);
+  animation: lp-breathe 7s ease-in-out infinite;
+}
+.lp-core-sphere {
+  position: absolute; inset: 0; border-radius: 9999px; overflow: hidden; isolation: isolate;
+  background: radial-gradient(120% 120% at 70% 85%, rgb(63 184 245 / 0.85), transparent 55%),
+    radial-gradient(110% 110% at 28% 20%, #c9cdff 0%, #5352ed 30%, #2a2899 60%, #0c0b2e 92%);
+  box-shadow: inset 2px 2px 0 rgb(255 255 255 / 0.35), inset -14px -20px 40px rgb(5 5 30 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.08),
+    0 0 70px -8px rgb(83 82 237 / 0.85), 0 0 120px -30px rgb(63 184 245 / 0.7), 0 30px 80px -30px rgb(0 0 0 / 0.5);
+}
+.lp-core-mark { filter: drop-shadow(0 0 4px rgb(255 255 255 / 0.7)) drop-shadow(0 0 14px rgb(63 184 245 / 0.8)); }
+@keyframes lp-mark-ping { 0% { transform: scale(0.6); opacity: 0.9; } 100% { transform: scale(1.8); opacity: 0; } }
+.lp-mark-ping { transform-box: fill-box; transform-origin: center; animation: lp-mark-ping 3s cubic-bezier(0.16, 1, 0.3, 1) infinite; }
+.lp-core-aurora {
+  position: absolute; inset: -30%; pointer-events: none; mix-blend-mode: screen; opacity: 0.45; filter: blur(16px);
+  background: conic-gradient(from 0deg, transparent 0 18%, rgb(var(--cyan) / 0.5) 30%, transparent 45% 62%, rgb(var(--purple) / 0.55) 75%, transparent 88%);
+  animation: lp-spin 32s linear infinite;
+}
+.lp-core-sheen { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(30% 18% at 34% 18%, rgb(255 255 255 / 0.28), transparent 70%); }
+
+/* Planets: dark glossy spheres, lit by a thin rim on the sun side, a faint tinted atmosphere. No bands, no cartoon rings. */
+.lp-planet {
+  position: relative; display: grid; place-items: center; border-radius: 9999px; isolation: isolate;
+  background: radial-gradient(110% 110% at 28% 22%, var(--c1) 0%, var(--c2) 38%, rgb(7 7 18) 78%);
+  box-shadow: inset 1.5px 1.5px 0 rgb(255 255 255 / 0.28), inset -6px -8px 18px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06),
+    0 0 28px -8px var(--c1), 0 12px 30px -14px rgb(0 0 0 / 0.6);
+}
+.lp-planet::before {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; mix-blend-mode: screen; opacity: 0.55;
+  background: conic-gradient(from 0deg at 50% 50%, transparent 0 20%, var(--c1) 32%, transparent 46% 70%, rgb(255 255 255 / 0.5) 80%, transparent 90%);
+  -webkit-mask: radial-gradient(closest-side, #000 60%, transparent 100%); mask: radial-gradient(closest-side, #000 60%, transparent 100%);
+  filter: blur(6px); animation: lp-spin 18s linear infinite;
+}
+.lp-planet::after {
+  content: ''; position: absolute; inset: -7%; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(closest-side, transparent 88%, var(--c1) 94%, transparent 100%); opacity: 0.35;
+}
+.lp-planet-ring { display: none; }
+.lp-planet-icon { position: relative; width: 42%; height: 42%; display: grid; place-items: center; filter: drop-shadow(0 0 3px rgb(255 255 255 / 0.6)) drop-shadow(0 0 8px var(--c1)); }
+.lp-planet-data { --c1: #8fd6ff; --c2: #1f3a6a; }
+.lp-planet-ai { --c1: #dcb4ff; --c2: #3a2066; }
+.lp-planet-ml { --c1: #9fe6cf; --c2: #15443e; }
+.lp-planet-auto { --c1: #ffd0a6; --c2: #5a2c18; }
+.lp-planet-gov { --c1: #c2c8ff; --c2: #262a5e; }
+
+/* Space behind the system: two star layers (one twinkles) and soft nebula light; scroll drifts them. */
+.lp-space { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lp-stars {
+  position: absolute; inset: 0;
+  background-image:
+    radial-gradient(1.2px 1.2px at 23px 41px, rgb(var(--fg) / 0.7), transparent),
+    radial-gradient(1px 1px at 131px 87px, rgb(var(--fg) / 0.5), transparent),
+    radial-gradient(1.1px 1.1px at 199px 163px, rgb(var(--fg) / 0.6), transparent),
+    radial-gradient(1px 1px at 61px 211px, rgb(var(--fg) / 0.45), transparent),
+    radial-gradient(1.3px 1.3px at 251px 29px, rgb(var(--fg) / 0.6), transparent),
+    radial-gradient(1px 1px at 167px 251px, rgb(var(--fg) / 0.5), transparent);
+  background-size: 280px 280px;
+}
+.lp-stars.b { background-size: 410px 410px; opacity: 0.5; animation: lp-twinkle 4.5s ease-in-out infinite; }
+:root[data-theme='light'] .lp-stars { opacity: 0.35; }
+.lp-nebula {
+  position: absolute; inset: -10%;
+  background: radial-gradient(40% 35% at 25% 35%, rgb(var(--purple) / 0.16), transparent 70%),
+    radial-gradient(35% 30% at 78% 62%, rgb(var(--cyan) / 0.12), transparent 70%),
+    radial-gradient(30% 30% at 55% 50%, rgb(255 190 120 / 0.06), transparent 70%);
+}
+@keyframes lp-twinkle { 50% { opacity: 0.25; } }
+
+@keyframes lp-breathe { 0%, 100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(1.06); opacity: 1; } }
+@keyframes lp-spin { to { transform: rotate(360deg); } }
+@keyframes lp-pulse { 0% { transform: scale(0.92); opacity: 0.7; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes lp-flow { to { stroke-dashoffset: -48; } }
+@keyframes lp-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+@keyframes lp-caret { 50% { opacity: 0; } }
+@keyframes lp-run { 0% { transform: translateY(0); opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(100%); opacity: 0; } }
+.lp-run { animation: lp-run 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+
+.lp-flow { animation: lp-flow 1.6s linear infinite; }
+.lp-orbit-flow { animation: lp-flow 6s linear infinite; }
+.lp-nudge { animation: lp-nudge 2.2s ease-in-out infinite; }
+.lp-caret::after { content: ''; display: inline-block; width: 0.5ch; height: 1.05em; margin-inline-start: 1px; vertical-align: -0.15em; background: currentColor; animation: lp-caret 1s steps(1) infinite; }
+
+/* World that the scroll camera moves; tiles and labels size off its width. */
+.lp-world { container-type: inline-size; }
+.lp-label { font-size: clamp(12px, 1.35cqw, 16px); }
+.lp-sub { font-size: clamp(11px, 1.05cqw, 13px); }
+
+/* Satellite names: a soft halo of the page colour (not an outline) so orbit strokes and particles pass behind them. */
+.lp-halo { text-shadow: 0 0 1px rgb(var(--bg)), 0 0 2px rgb(var(--bg)), 0 0 3px rgb(var(--bg)), 0 0 8px rgb(var(--bg) / 0.9), 0 0 20px rgb(var(--bg) / 0.7); }
+
+/* City name tags: frosted pill, hairline edge, soft offset shadow. */
+.lp-tag-bg { fill: rgb(var(--card) / 0.9); stroke: rgb(var(--line)); stroke-width: 0.6; filter: drop-shadow(0 2px 3px rgb(10 10 30 / 0.18)); }
+:root[data-theme='dark'] .lp-tag-bg { fill: rgb(var(--card) / 0.86); stroke: rgb(var(--fg) / 0.16); filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.5)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-core-halo, .lp-core-aurora, .lp-stars, .lp-planet::before, .lp-mark-ping, .lp-flow, .lp-orbit-flow, .lp-nudge, .lp-run { animation: none !important; }
+}
+
+/* City windows: warm light in dark, pale glass in light. */
+.lp-win { stroke: rgb(255 240 200 / 0.55); }
+:root[data-theme='dark'] .lp-win { stroke: rgb(255 226 150 / 0.75); }
+
+/* City faces: opaque mixes of a hue with the card colour, lit from above (top lightest in dark, sides shaded). */
+.lp-city { --kt: 26%; --kr: 44%; --kl: 62%; }
+:root[data-theme='dark'] .lp-city { --kt: 66%; --kr: 44%; --kl: 27%; }
+.lp-t-primary { fill: color-mix(in srgb, rgb(var(--primary)) var(--kt), rgb(var(--card))); }
+.lp-r-primary { fill: color-mix(in srgb, rgb(var(--primary)) var(--kr), rgb(var(--card))); }
+.lp-l-primary { fill: color-mix(in srgb, rgb(var(--primary)) var(--kl), rgb(var(--card))); }
+.lp-t-cyan { fill: color-mix(in srgb, rgb(var(--cyan)) var(--kt), rgb(var(--card))); }
+.lp-r-cyan { fill: color-mix(in srgb, rgb(var(--cyan)) var(--kr), rgb(var(--card))); }
+.lp-l-cyan { fill: color-mix(in srgb, rgb(var(--cyan)) var(--kl), rgb(var(--card))); }
+.lp-t-purple { fill: color-mix(in srgb, rgb(var(--purple)) var(--kt), rgb(var(--card))); }
+.lp-r-purple { fill: color-mix(in srgb, rgb(var(--purple)) var(--kr), rgb(var(--card))); }
+.lp-l-purple { fill: color-mix(in srgb, rgb(var(--purple)) var(--kl), rgb(var(--card))); }
+.lp-t-muted { fill: color-mix(in srgb, rgb(var(--muted)) var(--kt), rgb(var(--card))); }
+.lp-r-muted { fill: color-mix(in srgb, rgb(var(--muted)) var(--kr), rgb(var(--card))); }
+.lp-l-muted { fill: color-mix(in srgb, rgb(var(--muted)) var(--kl), rgb(var(--card))); }
+
+/* On a phone-sized world the satellites keep their name only; the captions carry the detail. */
+@container (max-width: 600px) {
+  .lp-sat-sub { display: none; }
+  .lp-label { font-size: 11px; }
+}
+
+/* Arabic display type needs room for its ascenders and dots; no negative tracking. */
+html[lang='ar'] .lp-root h1, html[lang='ar'] .lp-root h2, html[lang='ar'] .lp-root h3 { line-height: 1.25; letter-spacing: 0; }
+
+/* Workflow circuit: nodes light up as the pulse passes them. */
+@keyframes lp-node { 0%, 100% { opacity: 0; transform: scale(0.6); } 6% { opacity: 1; transform: scale(1); } 22% { opacity: 0; transform: scale(1.9); } }
+.lp-node-ping { transform-box: fill-box; transform-origin: center; animation: lp-node 3.6s cubic-bezier(0.16, 1, 0.3, 1) infinite; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .lp-node-ping { animation: none; } }

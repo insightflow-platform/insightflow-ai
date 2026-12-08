@@ -1,0 +1,50 @@
+# Render Blueprint: New -> Blueprint -> pick this repo. Secrets marked sync:false are entered in the dashboard.
+services:
+  - type: web
+    name: insightflow-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    plan: free               # $0; sleeps after 15 min idle, first request after that takes ~1 min
+    region: frankfurt
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: AGENT_ENGINE
+        value: auto
+      - key: API_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: READONLY_DATABASE_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: N8N_CHAT_WEBHOOK_URL
+        sync: false
+      - key: N8N_WEBHOOK_SECRET
+        sync: false
+      - key: N8N_API_URL
+        sync: false
+      - key: N8N_API_KEY
+        sync: false
+      # v2 reliability layer (all optional; without them the service shows as unconfigured, never as healthy)
+      - key: FAULT_INJECTION_ENABLED
+        value: "false"          # keep false in production; the admin-only fault-injection endpoint stays disabled
+      - key: SLACK_WEBHOOK_URL
+        sync: false
+      - key: SLACK_BOT_TOKEN
+        sync: false
+      - key: GMAIL_ACCESS_TOKEN
+        sync: false

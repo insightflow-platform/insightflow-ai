@@ -1,0 +1,748 @@
+{
+  "name": "20 - Executive Intelligence Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 7 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "b129826e-b2aa-59df-9011-b457319c617f",
+      "name": "Weekdays 07:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -96,
+        160
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "36e8e270-0347-524e-8eb4-43477222a7ee",
+      "name": "Run Now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "insightflow-executive",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "d50e9942-20e5-55b4-996d-8c38b9157da2",
+      "name": "Executive Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -96,
+        560
+      ],
+      "webhookId": "ba368d61-425c-5300-ae80-e3f69d5d98fa"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { started: Date.now(), via: $json.body !== undefined ? 'webhook' : 'trigger' } }];"
+      },
+      "id": "8f92fff8-7eb3-54cd-a1f0-b37437cb198b",
+      "name": "Start",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/executive/summary",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "7d7b3268-609c-550d-b29b-0fd32a55dd61",
+      "name": "Executive Summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        352
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/models/health",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "2fafd3c4-c7cb-5ef4-a4fc-dbe6991de347",
+      "name": "Model Health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        352
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/health/services",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "a501b8b0-d42a-5b61-a33b-e51a11a6d979",
+      "name": "Service Health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        912,
+        352
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/reliability/metrics",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "days",
+              "value": "7"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "437c2249-52f0-577a-ad61-f429d96cca16",
+      "name": "Reliability Metrics",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1136,
+        352
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Facts only come from the API responses; a failed optional call shows as 'unavailable', never as a made-up value.\nconst ok = (n) => { try { const j = $(n).first().json; return j && !j.error ? j : null; } catch (e) { return null; } };\nconst s = ok('Executive Summary');\nif (!s) throw new Error('executive summary unavailable');\nconst mh = ok('Model Health'), sh = ok('Service Health'), rm = ok('Reliability Metrics');\nconst facts = {\n  as_of: s.as_of, headline: s.headline, forecast: s.forecast, kpis: (s.kpis.items || []).slice(0, 6).map(k => ({ label: k.label, value: k.value, change_pct: k.change_pct, estimated: k.estimated })),\n  leakage_total_gbp: (s.leakage || {}).identified_gbp ?? ((s.leakage || {}).totals || {}).identified_gbp ?? null,\n  risks: s.risks, pending_approvals: s.pending_approvals.count, open_incidents: s.open_incidents, outcomes_note: (s.outcomes || {}).note,\n  recommendations: (s.recommendations || []).slice(0, 3).map(r => ({ title: r.title, estimated_effect_gbp_90d: r.estimated_effect_gbp_90d, simulated: r.simulated, requires_approval: r.requires_approval })),\n  models: mh ? mh.models.map(m => ({ model: m.model, status: m.status })) : 'unavailable',\n  services: sh ? sh.summary : 'unavailable', reliability: rm ? { recovery_success_rate: rm.recovery_success_rate, unresolved: rm.unresolved, dlq_size: rm.dlq_size } : 'unavailable' };\nreturn [{ json: { facts, headline: s.headline, started: $('Start').first().json.started, via: $('Start').first().json.via } }];"
+      },
+      "id": "a4f020b4-38dc-51a0-aef0-4588f6f3684c",
+      "name": "Compile Facts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1360,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are the executive briefing agent of InsightFlow. Write a briefing for the CEO in Slack mrkdwn: 5 bullets (performance, forecast, risks and leakage, decisions waiting for approval, system and model health) then one 'Decision needed' line. Use ONLY the facts JSON; never invent numbers; say 'estimated' for profit and 'simulated' for forecasts and recommendations. Max 150 words.\nFacts: {{ JSON.stringify($json.facts) }}"
+      },
+      "id": "78c1d0ff-5d13-5f66-8292-50692fc00355",
+      "name": "Write Briefing",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1584,
+        352
+      ],
+      "retryOnFail": false,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "maxTokensToSample": 1500,
+          "temperature": 0.2
+        }
+      },
+      "id": "5eb94801-326a-59fd-a138-9869e849a22f",
+      "name": "Write Briefing Groq",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1504,
+        528
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are the executive briefing agent of InsightFlow. Write a briefing for the CEO in Slack mrkdwn: 5 bullets (performance, forecast, risks and leakage, decisions waiting for approval, system and model health) then one 'Decision needed' line. Use ONLY the facts JSON; never invent numbers; say 'estimated' for profit and 'simulated' for forecasts and recommendations. Max 150 words.\nFacts: {{ JSON.stringify($json.facts) }}"
+      },
+      "id": "0102a0a1-11af-557c-a281-29825ac84b3f",
+      "name": "Write Briefing (Gemini fallback)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1664,
+        608
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-flash-latest",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "64b70f15-e986-5f79-b1e0-4095ac100aaf",
+      "name": "Write Briefing Gemini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1616,
+        768
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const c = $('Compile Facts').first().json;\nconst llm = ($json.text || '').trim();\nconst body = llm || c.headline.map(h => '• ' + h).join('\\n');\nconst html = '<h3>InsightFlow executive briefing</h3><p>' + body.replace(/\\n/g, '<br>') + '</p><p>Data as of ' + c.facts.as_of + '. Forecasts and recommendations are simulated.</p>';\nreturn [{ json: { body, html, source: llm ? 'llm' : 'template', as_of: c.facts.as_of, via: c.via, facts: c.facts, started: c.started } }];"
+      },
+      "id": "df27db46-c967-5e87-bf2e-98ce7eeae49f",
+      "name": "Compose Briefing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1936,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "857cafb7-3b31-5f03-a0ca-87ff4d4f6078",
+              "leftValue": "={{ !!($json.via === 'webhook') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ddd2226b-c5ff-52dc-adf4-74b69e09c4ae",
+      "name": "Via Webhook?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2128,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ briefing: $json.body, source: $json.source, as_of: $json.as_of, facts: $json.facts }) }}",
+        "options": {}
+      },
+      "id": "30d458a7-2d91-512c-9580-7aae186595ad",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        2448,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'C0000000000', text: 'Executive briefing (data as of ' + $json.as_of + ')\\n' + $json.body, unfurl_links: false }) }}",
+        "options": {}
+      },
+      "id": "5daa8241-92a7-580b-a63e-fd9203ee45e4",
+      "name": "Post Briefing",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2352,
+        464
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_SENDTO",
+        "subject": "=InsightFlow AI | Daily Executive Intelligence Briefing ({{ $('Compose Briefing').first().json.as_of }})",
+        "message": "=<div style=\"margin:0;padding:24px 12px;background-color:#f4f6fb;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;\">\n  <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width:660px;margin:0 auto;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;\">\n    <tr>\n      <td style=\"background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 55%,#6366f1 100%);padding:30px 32px;color:#ffffff;\">\n        <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\">\n          <tr>\n            <td style=\"font-size:20px;font-weight:700;\">InsightFlow <span style=\"font-weight:400;color:#93c5fd;\">AI</span></td>\n            <td align=\"right\">\n              <span style=\"display:inline-block;background-color:rgba(255,255,255,0.16);color:#e0e7ff;border:1px solid rgba(255,255,255,0.3);font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;\">EXECUTIVE BRIEFING</span>\n            </td>\n          </tr>\n        </table>\n        <h1 style=\"margin:18px 0 6px 0;font-size:24px;line-height:1.3;font-weight:700;color:#ffffff;\">Daily Executive Intelligence</h1>\n        <p style=\"margin:0;font-size:13px;color:#dbeafe;\">Data as of {{ $('Compose Briefing').first().json.as_of }}</p>\n      </td>\n    </tr>\n    <tr>\n      <td style=\"padding:28px 32px;\">\n        <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"margin-bottom:22px;\">\n          <tr>\n            <td width=\"48%\" style=\"background-color:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:14px 16px;\">\n              <div style=\"font-size:11px;font-weight:700;text-transform:uppercase;color:#1d4ed8;\">Pending Approvals</div>\n              <div style=\"font-size:22px;font-weight:800;color:#1e3a8a;margin-top:4px;\">{{ $('Compose Briefing').first().json.facts.pending_approvals ?? 0 }}</div>\n            </td>\n            <td width=\"4%\"></td>\n            <td width=\"48%\" style=\"background-color:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;padding:14px 16px;\">\n              <div style=\"font-size:11px;font-weight:700;text-transform:uppercase;color:#6d28d9;\">Briefing Source</div>\n              <div style=\"font-size:18px;font-weight:700;color:#4c1d95;margin-top:6px;text-transform:uppercase;\">{{ $('Compose Briefing').first().json.source }}</div>\n            </td>\n          </tr>\n        </table>\n\n        {{ (Array.isArray($('Compose Briefing').first().json.facts.kpis) && $('Compose Briefing').first().json.facts.kpis.length) ? '<div style=\"margin-bottom:22px;\"><div style=\"font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#4f46e5;margin-bottom:10px;\">Key Performance Snapshot</div><table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" style=\"border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;\"><tr style=\"background-color:#f8fafc;\"><th align=\"left\" style=\"padding:10px 14px;font-size:11px;color:#64748b;border-bottom:1px solid #e2e8f0;\">METRIC</th><th align=\"right\" style=\"padding:10px 14px;font-size:11px;color:#64748b;border-bottom:1px solid #e2e8f0;\">VALUE</th><th align=\"right\" style=\"padding:10px 14px;font-size:11px;color:#64748b;border-bottom:1px solid #e2e8f0;\">CHANGE</th></tr>' + $('Compose Briefing').first().json.facts.kpis.map(k => '<tr><td style=\"padding:10px 14px;font-size:13px;color:#1e293b;border-bottom:1px solid #f1f5f9;\">' + k.label + (k.estimated ? ' <span style=\"font-size:10px;color:#64748b;\">(est.)</span>' : '') + '</td><td align=\"right\" style=\"padding:10px 14px;font-size:13px;font-weight:700;color:#0f172a;border-bottom:1px solid #f1f5f9;\">' + k.value + '</td><td align=\"right\" style=\"padding:10px 14px;font-size:12px;font-weight:700;border-bottom:1px solid #f1f5f9;' + (k.change_pct == null ? 'color:#64748b;' : (Number(k.change_pct) >= 0 ? 'color:#16a34a;' : 'color:#dc2626;')) + '\">' + (k.change_pct == null ? 'n/a' : (Number(k.change_pct) >= 0 ? '+' : '') + k.change_pct + '%') + '</td></tr>').join('') + '</table></div>' : '' }}\n\n        <div style=\"background-color:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #4f46e5;border-radius:10px;padding:20px;margin-bottom:22px;\">\n          <div style=\"font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#4f46e5;margin-bottom:10px;\">CEO Summary & Key Decisions</div>\n          <div style=\"font-size:14px;line-height:1.75;color:#1e293b;\">{{ ($('Compose Briefing').first().json.body || '').replace(/\\*\\*(.*?)\\*\\*/g, '<strong>$1</strong>').replace(/^\\s*[\\*\\-]\\s+/gm, '• ').replace(/\\*(.*?)\\*/g, '<strong>$1</strong>').replace(/(\\+\\d+(?:\\.\\d+)?%)/g, '<span style=\"color:#16a34a;font-weight:700;\">$1</span>').replace(/(-\\d+(?:\\.\\d+)?%)/g, '<span style=\"color:#dc2626;font-weight:700;\">$1</span>').replace(/\\n/g, '<br>') }}</div>\n        </div>\n\n        <table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\">\n          <tr>\n            <td style=\"border-radius:10px;background:linear-gradient(135deg,#2563eb 0%,#4f46e5 100%);\">\n              <a href=\"https://insightflow-ai-taupe.vercel.app/app\" target=\"_blank\" style=\"display:inline-block;padding:12px 24px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;\">Open Command Center →</a>\n            </td>\n          </tr>\n        </table>\n      </td>\n    </tr>\n    <tr>\n      <td style=\"background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:16px 32px;font-size:12px;color:#64748b;text-align:center;\">\n        <strong>InsightFlow AI</strong> Executive Agent (WF-20) · Forecasts and recommendations are simulated.\n      </td>\n    </tr>\n  </table>\n</div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "278b6477-9159-5394-9262-ac923b8ee5cb",
+      "name": "Email Briefing",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2560,
+        464
+      ],
+      "webhookId": "a7f1a2b8-5a94-4b75-b05b-fb500a378ab3",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-20', status: 'success', trigger: 'schedule', duration_ms: Date.now() - $('Start').first().json.started, details: { source: $('Compose Briefing').first().json.source, as_of: $('Compose Briefing').first().json.as_of, via: $('Compose Briefing').first().json.via } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "937dc9b2-921a-5cf9-81fe-81a0cd417636",
+      "name": "Log Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2784,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Failed node -> /errors/report body. The API classifies it (retryable or not) and redacts secrets and PII again.\nreturn $input.all().map(it => {\n  const e = it.json.error ?? it.json;\n  const msg = typeof e === 'string' ? e : (e.message || e.description || JSON.stringify(e));\n  const code = Number(e.httpCode ?? e.status ?? e.statusCode);\n  return { json: {\n    source: 'n8n', service: 'n8n', workflow: 'WF-20',\n    operation: String((e.node && e.node.name) || e.name || 'node').slice(0, 100),\n    message: String(msg).slice(0, 1500), error_type: String(e.name || 'NodeApiError').slice(0, 100),\n    ...(code >= 100 && code <= 599 ? { status_code: code } : {}),\n    correlation_id: `n8n:${$workflow.id}:${$execution.id}`.slice(0, 80),\n    context: { execution_id: String($execution.id), handled: true },\n  } };\n});"
+      },
+      "id": "0a204198-f33d-5667-ba19-b97fd40141e5",
+      "name": "Prepare Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        656
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/errors/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "850fb8eb-321b-5154-a90c-f868a6aaa0ec",
+      "name": "Report Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        656
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-20', status: 'error', trigger: 'error-branch', duration_ms: null, details: { error_id: $json.error_id, category: $json.category, retryable: $json.retryable } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "62d62f9a-7a97-5ce0-97bb-72e2d77de181",
+      "name": "Log Failed Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        656,
+        656
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'workflow_failed', message: 'The request could not be completed; the failure was reported.', correlation_id: $('Prepare Error').first().json.correlation_id }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "4f59f3ec-f24f-5431-b22b-68010793105c",
+      "name": "Respond Failure",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        448,
+        832
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Model Health": {
+      "main": [
+        [
+          {
+            "node": "Service Health",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Service Health",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Service Health": {
+      "main": [
+        [
+          {
+            "node": "Reliability Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reliability Metrics",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reliability Metrics": {
+      "main": [
+        [
+          {
+            "node": "Compile Facts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Compile Facts",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Briefing Groq": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write Briefing",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Briefing Gemini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write Briefing (Gemini fallback)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Briefing": {
+      "main": [
+        [
+          {
+            "node": "Compose Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write Briefing (Gemini fallback)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write Briefing (Gemini fallback)": {
+      "main": [
+        [
+          {
+            "node": "Compose Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weekdays 07:30": {
+      "main": [
+        [
+          {
+            "node": "Start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Now": {
+      "main": [
+        [
+          {
+            "node": "Start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executive Webhook": {
+      "main": [
+        [
+          {
+            "node": "Start",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Executive Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executive Summary": {
+      "main": [
+        [
+          {
+            "node": "Model Health",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compile Facts": {
+      "main": [
+        [
+          {
+            "node": "Write Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Briefing": {
+      "main": [
+        [
+          {
+            "node": "Via Webhook?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Via Webhook?": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Briefing": {
+      "main": [
+        [
+          {
+            "node": "Email Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Briefing": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Respond Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error": {
+      "main": [
+        [
+          {
+            "node": "Log Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Cairo",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "tY8EmXd1RsR6VYej"
+  },
+  "nodeGroups": []
+}

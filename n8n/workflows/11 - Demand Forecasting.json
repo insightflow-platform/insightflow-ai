@@ -1,0 +1,502 @@
+{
+  "name": "11 - Demand Forecasting",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * *"
+            }
+          ]
+        }
+      },
+      "id": "451f441b-80f4-5816-8ab9-3d74e3be809a",
+      "name": "Daily 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "0078b267-23aa-5edb-a7b5-74446b3f1fe3",
+      "name": "Run Now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [7, 30, 90].map(h => ({ json: { horizon: h, started: Date.now() } }));"
+      },
+      "id": "5033b784-e569-5b33-99cd-19bff1384a3e",
+      "name": "Horizons",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/predict/forecast",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ target: 'revenue', horizon: $json.horizon }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "d84cd746-b2fd-5ebb-8f69-87f38cd42149",
+      "name": "Forecast",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        496
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Per horizon: trailing actual revenue and the same window one year earlier, from the guarded analytics view.\nconst hs = $('Horizons').all();\nreturn $input.all().map((it, i) => {\n  const f = it.json, h = hs[i].json.horizon, o = f.origin;\n  const sql = `SELECT (SELECT coalesce(sum(revenue),0) FROM analytics.daily_kpis WHERE kpi_date > date '${o}' - ${h} AND kpi_date <= date '${o}') AS trailing, ` +\n    `(SELECT coalesce(sum(revenue),0) FROM analytics.daily_kpis WHERE kpi_date > date '${o}' - 365 AND kpi_date <= date '${o}' + ${h} - 365) AS last_year`;\n  return { json: { horizon: h, forecast: f, sql } };\n});"
+      },
+      "id": "3c907f18-8f51-5880-bf57-69c745316662",
+      "name": "Actuals SQL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/query",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sql: $json.sql, question: 'WF-11 forecast vs actual', request_id: 'wf11_' + $execution.id + '_' + $json.horizon }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "1ae9b492-3763-5729-8379-325d3dfedd46",
+      "name": "Actuals",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        432
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://insightflow-api-r00z.onrender.com/models/health",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "9a733905-4b0c-5503-8390-88f067b88762",
+      "name": "Model Health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        352
+      ],
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const prep = $('Actuals SQL').all(), act = $('Actuals').all();\nconst health = $json;\nconst rows = prep.map((p, i) => {\n  const f = p.json.forecast, a = act[i].json;\n  const [trailing, lastYear] = a.ok ? a.rows[0] : [null, null];\n  const yoy = lastYear ? (f.total_predicted / lastYear - 1) * 100 : null;\n  const tr = trailing ? (f.total_predicted / trailing - 1) * 100 : null;\n  return { horizon: p.json.horizon, origin: f.origin, predicted: f.total_predicted, lower: f.total_lower, upper: f.total_upper,\n    trailing_actual: trailing, last_year_actual: lastYear, vs_last_year_pct: yoy == null ? null : Math.round(yoy * 10) / 10,\n    vs_trailing_pct: tr == null ? null : Math.round(tr * 10) / 10, model_version: f.model_version, extrapolated_days: f.extrapolated_days };\n});\nconst fm = n => Number(n).toLocaleString('en-GB', { maximumFractionDigits: 0 });\nconst lines = rows.map(r => `• ${r.horizon} d: GBP ${fm(r.predicted)} (80% ${fm(r.lower)}-${fm(r.upper)}), ${r.vs_last_year_pct == null ? 'n/a' : (r.vs_last_year_pct > 0 ? '+' : '') + r.vs_last_year_pct + '%'} vs same window last year`);\nconst decline = rows.find(r => r.horizon === 30 && r.vs_last_year_pct != null && r.vs_last_year_pct <= -15);\nconst unhealthy = (health.models || []).filter(m => m.status !== 'ok').map(m => m.model);\nconst text = `Demand forecast (origin ${rows[0].origin}, XGBoost, simulated future):\\n${lines.join('\\n')}` +\n  (unhealthy.length ? `\\nModel health warning: ${unhealthy.join(', ')}` : '');\nreturn [{ json: { rows, text, decline: !!decline, unhealthy, started: $('Horizons').first().json.started,\n  incident: decline ? { incident_type: 'revenue_drop', title: `Forecast: next 30 days ${decline.vs_last_year_pct}% vs same window last year (origin ${decline.origin})`,\n    description: 'Model forecast, not a realised drop.', severity: 'medium', impact_gbp: null, impact_note: 'forecast-based; no realised loss',\n    scope: { horizon_days: 30 }, evidence: { forecast: decline }, dedup_key: `forecast|${decline.origin}|30` } : null } }];"
+      },
+      "id": "70434ab0-ba4f-51f4-bc7d-5b74a0d5101d",
+      "name": "Compare",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "slackOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'C0000000000', text: $json.text, unfurl_links: false }) }}",
+        "options": {}
+      },
+      "id": "8f5c72b5-9a9b-5b43-88d1-9bb39c1855d2",
+      "name": "Post Forecast",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1568,
+        288
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "785a30aa-8d68-5693-a525-6e975d204501",
+              "leftValue": "={{ !!($('Compare').first().json.decline) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4d90d7cf-c3c7-5b0f-ae4b-60d80ce2ef44",
+      "name": "Decline Detected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/incidents",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Compare').first().json.incident) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "77526f22-2500-5f19-993b-0983eca49a6a",
+      "name": "Create Incident",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2016,
+        208
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-11', status: 'success', trigger: 'schedule', duration_ms: Date.now() - $('Horizons').first().json.started, details: { horizons: $('Compare').first().json.rows.map(r => r.horizon), decline: $('Compare').first().json.decline, unhealthy_models: $('Compare').first().json.unhealthy } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "96618e76-73d6-5c3c-be80-f06e56c86f11",
+      "name": "Log Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2240,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Failed node -> /errors/report body. The API classifies it (retryable or not) and redacts secrets and PII again.\nreturn $input.all().map(it => {\n  const e = it.json.error ?? it.json;\n  const msg = typeof e === 'string' ? e : (e.message || e.description || JSON.stringify(e));\n  const code = Number(e.httpCode ?? e.status ?? e.statusCode);\n  return { json: {\n    source: 'n8n', service: 'n8n', workflow: 'WF-11',\n    operation: String((e.node && e.node.name) || e.name || 'node').slice(0, 100),\n    message: String(msg).slice(0, 1500), error_type: String(e.name || 'NodeApiError').slice(0, 100),\n    ...(code >= 100 && code <= 599 ? { status_code: code } : {}),\n    correlation_id: `n8n:${$workflow.id}:${$execution.id}`.slice(0, 80),\n    context: { execution_id: String($execution.id), handled: true },\n  } };\n});"
+      },
+      "id": "8cd7274f-3d02-598b-85d6-a1202713787f",
+      "name": "Prepare Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        576
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/errors/report",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "7389de6b-2cbd-59e0-abca-21433818c808",
+      "name": "Report Error",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2464,
+        576
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://insightflow-api-r00z.onrender.com/automation/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ workflow: 'WF-11', status: 'error', trigger: 'error-branch', duration_ms: null, details: { error_id: $json.error_id, category: $json.category, retryable: $json.retryable } }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "c4f2b117-6348-5eef-bdba-30be8b385901",
+      "name": "Log Failed Run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2688,
+        576
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Daily 06:00": {
+      "main": [
+        [
+          {
+            "node": "Horizons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Now": {
+      "main": [
+        [
+          {
+            "node": "Horizons",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Horizons": {
+      "main": [
+        [
+          {
+            "node": "Forecast",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Forecast": {
+      "main": [
+        [
+          {
+            "node": "Actuals SQL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actuals SQL": {
+      "main": [
+        [
+          {
+            "node": "Actuals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actuals": {
+      "main": [
+        [
+          {
+            "node": "Model Health",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Model Health": {
+      "main": [
+        [
+          {
+            "node": "Compare",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare": {
+      "main": [
+        [
+          {
+            "node": "Post Forecast",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Forecast": {
+      "main": [
+        [
+          {
+            "node": "Decline Detected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decline Detected?": {
+      "main": [
+        [
+          {
+            "node": "Create Incident",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Incident": {
+      "main": [
+        [
+          {
+            "node": "Log Run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Error": {
+      "main": [
+        [
+          {
+            "node": "Report Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report Error": {
+      "main": [
+        [
+          {
+            "node": "Log Failed Run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timezone": "Africa/Cairo",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "tY8EmXd1RsR6VYej"
+  },
+  "nodeGroups": []
+}

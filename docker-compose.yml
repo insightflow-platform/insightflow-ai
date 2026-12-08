@@ -1,0 +1,25 @@
+# Local stack: API + web app. The database is Supabase (or any Postgres 15+ with pgvector) and the
+# automations run in n8n Cloud, so neither is part of this file. Fill .env first (cp .env.example .env).
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file: .env
+    environment:
+      PORT: "8000"
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${PUBLIC_API_URL:-http://localhost:8000}
+    ports:
+      - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped

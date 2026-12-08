@@ -1,0 +1,78 @@
+{
+  "source_rows": 1067371,
+  "source_columns": [
+    "Invoice",
+    "StockCode",
+    "Description",
+    "Quantity",
+    "InvoiceDate",
+    "Price",
+    "Customer ID",
+    "Country"
+  ],
+  "profile": {
+    "missing_description": 4382,
+    "missing_customer_id": 243007,
+    "missing_customer_id_pct": 22.77,
+    "exact_duplicate_rows": 34335,
+    "negative_quantity_rows": 22950,
+    "zero_price_rows": 6202,
+    "negative_price_rows": 5,
+    "date_min": "2009-12-01 07:45:00",
+    "date_max": "2011-12-09 12:50:00",
+    "countries": 43,
+    "invoices": 53628,
+    "stock_codes": 5305
+  },
+  "rules": {
+    "R2_exact_duplicates_removed": 34335,
+    "R4_zero_price_lines_removed": 6014,
+    "R5_negative_qty_on_sale_invoice_removed": 0,
+    "R6_non_product_lines_flagged": 5768,
+    "R7_missing_description_filled": 0,
+    "R7_description_variants_unified": 60401,
+    "R9_guest_lines_kept_without_customer": 229207
+  },
+  "output": {
+    "invoice_lines": 1027022,
+    "product_sale_lines": 1003340,
+    "cancellation_lines": 17914,
+    "products": 4760,
+    "customers": 5939,
+    "calendar_events": 25,
+    "date_min": "2009-12-01",
+    "date_max": "2011-12-09",
+    "product_revenue_gbp": 19643861.62,
+    "cancelled_value_gbp": 716425.97,
+    "product_family_revenue_share": {
+      "Kitchen & Dining": 0.2699,
+      "Home Decor": 0.1588,
+      "Bags & Storage": 0.1312,
+      "Other": 0.0923,
+      "Candles & Lighting": 0.0904,
+      "Stationery & Cards": 0.0779,
+      "Garden & Outdoor": 0.0658,
+      "Christmas & Seasonal": 0.048,
+      "Toys & Party": 0.0457,
+      "Jewellery & Accessories": 0.02
+    },
+    "trading_closures_detected": [
+      [
+        "2009-12-24",
+        "2010-01-03"
+      ],
+      [
+        "2010-04-02",
+        "2010-04-05"
+      ],
+      [
+        "2010-12-24",
+        "2011-01-03"
+      ],
+      [
+        "2011-04-22",
+        "2011-04-25"
+      ]
+    ]
+  }
+}

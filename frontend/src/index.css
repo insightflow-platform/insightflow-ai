@@ -1,0 +1,344 @@
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+@import '@fontsource/ibm-plex-sans-arabic/400.css';
+@import '@fontsource/ibm-plex-sans-arabic/500.css';
+@import '@fontsource/ibm-plex-sans-arabic/600.css';
+@import '@fontsource/ibm-plex-sans-arabic/700.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Theme tokens. RGB channels so Tailwind alpha modifiers work (bg-card/60). Light is Apple paper; dark is ink
+   with an aurora behind frosted glass. data-theme on <html> is set before paint by index.html.
+   --------------------------------------------------------------------------------------------------------------- */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: 245 245 247;
+  --side: 255 255 255;
+  --card: 255 255 255;
+  --surface: 236 236 241;
+  --line: 222 222 230;
+  --fg: 29 29 31;
+  --muted: 104 104 112;
+  --white: 29 29 31;
+  --primary: 83 82 237;
+  --on-primary: 255 255 255;
+  --cyan: 0 125 190;
+  --purple: 137 68 214;
+  --ok: 36 138 61;
+  --warn: 178 106 0;
+  --crit: 215 0 21;
+
+  --slate-50: 18 18 20; --slate-100: 29 29 31; --slate-200: 44 44 48; --slate-300: 60 60 66; --slate-400: 98 98 106;
+  --slate-500: 108 108 116; --slate-600: 140 140 148; --slate-700: 174 174 182; --slate-800: 214 214 222;
+  --slate-900: 232 232 238; --slate-950: 242 242 246;
+  --blue-hi: 40 36 160; --blue-txt: 75 70 220; --blue-base: 83 82 237;
+  --cyan-hi: 0 80 120; --cyan-txt: 0 115 170; --cyan-base: 0 145 210;
+  --purple-hi: 90 30 150; --purple-txt: 130 60 205; --purple-base: 150 80 225;
+  --green-hi: 20 90 40; --green-txt: 30 125 55; --green-base: 40 170 75;
+  --red-hi: 150 10 25; --red-txt: 200 20 40; --red-base: 225 45 55;
+  --amber-hi: 120 70 0; --amber-txt: 160 92 0; --amber-base: 220 140 0;
+
+  --glass: 255 255 255;
+  --glass-a: 0.62;
+  --glass-edge: 255 255 255;
+  --glass-edge-a: 0.9;
+  --aurora-1: 120 130 255;
+  --aurora-2: 90 200 250;
+  --aurora-3: 214 150 255;
+  --aurora-a: 0.32;
+  --shadow-card: 0 1px 1px rgb(17 17 26 / 0.04), 0 8px 24px -12px rgb(17 17 26 / 0.12);
+  --shadow-float: 0 2px 4px rgb(17 17 26 / 0.04), 0 24px 60px -24px rgb(17 17 26 / 0.25);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: 7 8 12;
+  --side: 13 14 19;
+  --card: 19 21 28;
+  --surface: 29 31 40;
+  --line: 42 45 56;
+  --fg: 245 245 247;
+  --muted: 152 154 166;
+  --white: 255 255 255;
+  --primary: 128 134 255;
+  --on-primary: 8 9 20;
+  --cyan: 100 210 255;
+  --purple: 192 150 255;
+  --ok: 64 214 108;
+  --warn: 255 200 80;
+  --crit: 255 112 104;
+
+  --slate-50: 248 250 252; --slate-100: 241 243 247; --slate-200: 226 229 236; --slate-300: 200 203 214;
+  --slate-400: 152 154 166; --slate-500: 122 125 138; --slate-600: 88 91 104; --slate-700: 60 63 74;
+  --slate-800: 34 36 44; --slate-900: 20 22 28; --slate-950: 10 11 15;
+  --blue-hi: 200 208 255; --blue-txt: 150 160 255; --blue-base: 124 131 255;
+  --cyan-hi: 190 236 255; --cyan-txt: 100 210 255; --cyan-base: 64 190 245;
+  --purple-hi: 230 210 255; --purple-txt: 192 150 255; --purple-base: 170 120 250;
+  --green-hi: 180 240 196; --green-txt: 72 214 112; --green-base: 48 209 88;
+  --red-hi: 255 205 202; --red-txt: 255 120 112; --red-base: 255 95 87;
+  --amber-hi: 255 232 170; --amber-txt: 255 200 80; --amber-base: 245 180 40;
+
+  --glass: 22 24 32;
+  --glass-a: 0.55;
+  --glass-edge: 255 255 255;
+  --glass-edge-a: 0.09;
+  --aurora-1: 92 96 255;
+  --aurora-2: 40 170 230;
+  --aurora-3: 170 90 240;
+  --aurora-a: 0.2;
+  --shadow-card: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 12px 32px -16px rgb(0 0 0 / 0.7);
+  --shadow-float: 0 1px 0 rgb(255 255 255 / 0.06) inset, 0 30px 80px -30px rgb(0 0 0 / 0.85);
+}
+
+html { overflow-x: clip; }
+html, body, #root { min-height: 100%; }
+body {
+  @apply bg-bg font-sans text-slate-200 antialiased;
+  overflow-x: clip;
+  font-feature-settings: 'ss01', 'cv11';
+  transition: background-color 0.4s ease, color 0.4s ease;
+}
+[lang='ar'] body { letter-spacing: 0; }
+
+/* Aurora: three soft light fields drifting behind the glass. Fixed, behind everything, no layout cost. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: -20vmax;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(38vmax 30vmax at 18% 12%, rgb(var(--aurora-1) / var(--aurora-a)), transparent 70%),
+    radial-gradient(34vmax 28vmax at 86% 8%, rgb(var(--aurora-2) / calc(var(--aurora-a) * 0.8)), transparent 70%),
+    radial-gradient(40vmax 30vmax at 70% 92%, rgb(var(--aurora-3) / calc(var(--aurora-a) * 0.6)), transparent 70%);
+  animation: aurora 38s ease-in-out infinite alternate;
+}
+@keyframes aurora {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(3vmax, 2vmax, 0) rotate(6deg); }
+  100% { transform: translate3d(-2vmax, 3vmax, 0) rotate(-4deg); }
+}
+
+::selection { background: rgb(var(--primary) / 0.3); color: rgb(var(--fg)); }
+* { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: rgb(var(--line)); border-radius: 8px; }
+:focus-visible { outline: 2px solid rgb(var(--primary)); outline-offset: 2px; }
+input, textarea { caret-color: rgb(var(--primary)); }
+
+@layer components {
+  /* Frosted glass: translucent fill, blur + saturation, a specular top edge and a soft drop. */
+  .glass {
+    @apply rounded-2xl border border-line/70 shadow-card;
+    background: rgb(var(--glass) / var(--glass-a));
+    backdrop-filter: blur(24px) saturate(1.6);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    box-shadow: inset 0 1px 0 rgb(var(--glass-edge) / var(--glass-edge-a)), var(--shadow-card);
+  }
+  .glass-strong {
+    @apply glass;
+    background: rgb(var(--glass) / calc(var(--glass-a) + 0.2));
+    box-shadow: inset 0 1px 0 rgb(var(--glass-edge) / var(--glass-edge-a)), var(--shadow-float);
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition active:scale-[0.98]
+      focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary { @apply btn bg-primary text-on-primary shadow-sm shadow-primary/30 hover:brightness-110; }
+  .btn-ghost { @apply btn border border-line bg-card/50 text-slate-200 backdrop-blur hover:bg-surface; }
+  .btn-danger { @apply btn border border-crit/30 bg-crit/10 text-rose-300 hover:bg-crit/20; }
+  .input {
+    @apply w-full rounded-xl border border-line bg-card/60 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500
+      focus:border-primary/70 focus:outline-none focus:ring-2 focus:ring-primary/25;
+  }
+  select.input { @apply appearance-none pe-8 bg-no-repeat; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-position: right 0.7rem center; }
+  [dir='rtl'] select.input { background-position: left 0.7rem center; }
+  select.input option { @apply bg-side text-slate-100; }
+  .label { @apply mb-1 block text-xs font-medium text-muted; }
+  .th { @apply px-3 py-2 text-start text-xs font-medium text-muted; }
+  .td { @apply px-3 py-2.5 text-sm text-slate-200; }
+  .text-gradient { @apply text-primary; }
+}
+
+.skeleton { position: relative; overflow: hidden; @apply rounded-xl bg-surface/60; }
+.skeleton::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(var(--fg) / 0.06), transparent);
+  animation: shimmer 1.4s infinite;
+}
+[dir='rtl'] .skeleton::after { transform: translateX(100%); animation-direction: reverse; }
+.num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+.recharts-wrapper { direction: ltr; }
+.recharts-surface:focus, .recharts-wrapper *:focus { outline: none; }
+.dotgrid { background-image: radial-gradient(rgb(var(--muted) / 0.18) 1px, transparent 1px); background-size: 22px 22px; }
+.react-flow__attribution { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* density preference (Settings) */
+[data-density='compact'] .td { padding-top: 0.3rem; padding-bottom: 0.3rem; }
+[data-density='compact'] main { padding: 0.75rem; }
+
+/* print: always the light tokens, chrome hidden */
+@media print {
+  :root, :root[data-theme='dark'] {
+    --bg: 255 255 255; --side: 255 255 255; --card: 255 255 255; --surface: 240 240 244; --line: 210 210 218;
+    --fg: 20 20 22; --muted: 90 90 98; --white: 20 20 22;
+    --slate-100: 20 20 22; --slate-200: 30 30 34; --slate-300: 50 50 56; --slate-400: 90 90 98; --slate-500: 100 100 108;
+    --glass: 255 255 255; --glass-a: 1;
+  }
+  body::before { display: none; }
+  aside, header, .no-print { display: none !important; }
+  .lg\:ps-64, .lg\:ps-\[68px\] { padding-inline-start: 0 !important; }
+  main { max-width: none !important; padding: 0 !important; }
+  .overflow-auto, .overflow-x-auto { overflow: visible !important; max-height: none !important; }
+}
+
+.grid > * { min-width: 0; }
+
+/* Command Center highlights: slow drifting colour behind the summary. */
+.dash-aurora {
+  background: radial-gradient(45% 120% at 10% 0%, rgb(var(--cyan) / 0.16), transparent 70%),
+    radial-gradient(40% 120% at 90% 100%, rgb(var(--purple) / 0.16), transparent 70%),
+    radial-gradient(30% 90% at 55% 40%, rgb(var(--primary) / 0.1), transparent 70%);
+  background-size: 160% 160%;
+  animation: dash-drift 14s ease-in-out infinite alternate;
+}
+@keyframes dash-drift { from { background-position: 0% 0%; } to { background-position: 100% 100%; } }
+@media (prefers-reduced-motion: reduce) { .dash-aurora { animation: none; } }
+
+/* App page transition (AppShell PageEnter). */
+.page-enter { animation: fadeUp .45s cubic-bezier(.16,1,.3,1) both; }
+@media (prefers-reduced-motion: reduce) { .page-enter { animation: none; } }
+
+/* ---------- Cinematic layer ---------- */
+/* Page hero: living visual on the far side, a soft accent glow, title words rising in. */
+.page-hero { --hero: var(--primary); isolation: isolate; }
+.page-hero-canvas {
+  position: absolute; inset-block: 0; inset-inline-end: 0; width: 68%; height: 100%; z-index: 0; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 40%); mask-image: linear-gradient(to right, transparent, #000 40%);
+}
+[dir='rtl'] .page-hero-canvas { -webkit-mask-image: linear-gradient(to left, transparent, #000 40%); mask-image: linear-gradient(to left, transparent, #000 40%); }
+.page-hero-glow {
+  position: absolute; inset: -40%; z-index: -1; pointer-events: none;
+  background: radial-gradient(30% 50% at 75% 50%, rgb(var(--hero) / 0.22), transparent 70%), radial-gradient(25% 40% at 20% 0%, rgb(var(--primary) / 0.14), transparent 70%);
+  animation: hero-glow 10s ease-in-out infinite alternate;
+}
+@keyframes hero-glow { from { transform: translate3d(-3%, 0, 0) scale(1); } to { transform: translate3d(4%, 3%, 0) scale(1.08); } }
+.page-hero::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1;
+  background: linear-gradient(105deg, transparent 35%, rgb(var(--glass-edge) / 0.07) 50%, transparent 65%);
+  transform: translateX(-100%); animation: hero-sheen 1.6s .3s cubic-bezier(.16,1,.3,1) both;
+}
+@keyframes hero-sheen { to { transform: translateX(100%); } }
+.hero-word { display: inline-block; white-space: pre; animation: word-in .8s cubic-bezier(.16,1,.3,1) both; }
+@keyframes word-in { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.hero-sub { animation: fadeUp .8s .25s cubic-bezier(.16,1,.3,1) both; }
+.hero-actions { animation: fadeUp .8s .35s cubic-bezier(.16,1,.3,1) both; }
+@media (max-width: 640px) { .page-hero-canvas { width: 100%; opacity: .45; } }
+
+/* Cards: cursor spotlight, lit edge and a gentle 3D tilt (AppShell sets --mx/--my and the transform). */
+main .glass, main .glass-strong { transition: border-color .3s ease, box-shadow .4s ease, transform .5s cubic-bezier(.16,1,.3,1); }
+main .glass.fx-hot, main .glass-strong.fx-hot {
+  background-image: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(var(--primary) / 0.11), transparent 45%);
+  border-color: rgb(var(--primary) / 0.35);
+  box-shadow: inset 0 1px 0 rgb(var(--glass-edge) / var(--glass-edge-a)), 0 18px 50px -18px rgb(var(--primary) / 0.45), var(--shadow-card);
+}
+main .glass.fx-hot { transition: border-color .3s ease, box-shadow .4s ease, transform .12s linear; }
+
+/* Charts glow and draw. */
+main .recharts-line-curve, main .recharts-area-curve { filter: drop-shadow(0 0 6px rgb(var(--primary) / 0.45)); }
+main .recharts-bar-rectangle path, main .recharts-sector { transition: filter .25s ease; }
+main .recharts-bar-rectangle:hover path, main .recharts-sector:hover { filter: brightness(1.25) drop-shadow(0 0 8px rgb(var(--primary) / 0.6)); }
+
+/* Table rows cascade in. */
+main tbody tr { animation: row-in .55s cubic-bezier(.16,1,.3,1) both; }
+main tbody tr:nth-child(1) { animation-delay: .05s } main tbody tr:nth-child(2) { animation-delay: .09s } main tbody tr:nth-child(3) { animation-delay: .13s }
+main tbody tr:nth-child(4) { animation-delay: .17s } main tbody tr:nth-child(5) { animation-delay: .21s } main tbody tr:nth-child(6) { animation-delay: .25s }
+main tbody tr:nth-child(7) { animation-delay: .29s } main tbody tr:nth-child(8) { animation-delay: .33s } main tbody tr:nth-child(n+9) { animation-delay: .37s }
+@keyframes row-in { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
+main tbody tr { transition: background-color .2s ease; }
+main tbody tr:hover { background: rgb(var(--primary) / 0.06); }
+
+/* Progress-style bars fill from zero. */
+@keyframes bar-fill { from { transform: scaleX(0); } }
+
+/* Ambient particle field behind the app. */
+.fx-field { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .9; }
+
+/* Sidebar active pill glow. */
+.nav-pill { background: linear-gradient(90deg, rgb(var(--primary) / 0.18), rgb(var(--primary) / 0.06)); box-shadow: inset 0 0 0 1px rgb(var(--primary) / 0.28), 0 6px 22px -10px rgb(var(--primary) / 0.7); }
+.nav-bar { box-shadow: 0 0 12px rgb(var(--primary)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-hero-glow, .page-hero::after, .hero-word, .hero-sub, .hero-actions, main tbody tr { animation: none !important; }
+}
+
+/* ---------- Living content ---------- */
+@keyframes card-in { from { opacity: 0; transform: translateY(26px) scale(.975); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* Every card has a slow light travelling round its edge and a sheen that crosses it now and then (on screen only). */
+@property --ang { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+main .glass:not(.page-hero):not(.absolute):not(.sticky), main .glass-strong:not(.absolute):not(.sticky) { position: relative; }
+main .glass.fx-live:not(.page-hero)::before, main .glass-strong.fx-live::before {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1;
+  background: conic-gradient(from var(--ang), transparent 0deg, rgb(var(--primary) / 0.7) 30deg, rgb(var(--cyan) / 0.55) 70deg, transparent 120deg, transparent 200deg, rgb(var(--purple) / 0.45) 250deg, transparent 300deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+  animation: edge-spin 11s linear infinite; animation-delay: var(--d, 0s); opacity: .95;
+}
+@keyframes edge-spin { to { --ang: 360deg; } }
+main .glass.fx-live:not(.page-hero)::after, main .glass-strong.fx-live::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 1;
+  background: linear-gradient(112deg, transparent 42%, rgb(var(--primary) / 0.07) 48%, rgb(var(--glass-edge) / 0.08) 50%, transparent 58%) no-repeat;
+  background-size: 260% 100%; background-position: 160% 0;
+  animation: card-sheen 11s ease-in-out infinite; animation-delay: var(--d, 0s);
+}
+@keyframes card-sheen { 0%, 72% { background-position: 160% 0; } 100% { background-position: -60% 0; } }
+
+/* Inner tiles lift and light up under the cursor. */
+main .glass :is([class~='rounded-xl'], [class~='rounded-2xl'])[class~='border']:not(input, button, select, textarea, [role='combobox']) { transition: transform .35s cubic-bezier(.16,1,.3,1), border-color .3s ease, box-shadow .35s ease; }
+main .glass :is([class~='rounded-xl'], [class~='rounded-2xl'])[class~='border']:not(input, button, select, textarea, [role='combobox']):hover { transform: translateY(-3px); border-color: rgb(var(--primary) / 0.4); box-shadow: 0 14px 30px -16px rgb(var(--primary) / 0.65); }
+
+/* Charts: wipe in left to right when first seen, a soft scan keeps crossing them, filled areas breathe. */
+.chart-reveal { animation: chart-wipe 1.6s cubic-bezier(.65,0,.35,1) both; }
+@keyframes chart-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.chart-scan {
+  position: absolute; inset-block: 0; left: 0; width: 18%; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(var(--primary) / 0.09) 70%, rgb(var(--cyan) / 0.35) 99%, transparent 100%);
+  animation: chart-scan 6s 1.6s cubic-bezier(.45,0,.55,1) infinite; opacity: 0;
+}
+@keyframes chart-scan { 0% { transform: translateX(-100%); opacity: 0; } 10% { opacity: 1; } 55% { opacity: 1; } 65%, 100% { transform: translateX(560%); opacity: 0; } }
+main .recharts-area-area { animation: area-breathe 4.5s ease-in-out infinite; }
+@keyframes area-breathe { 50% { opacity: .55; } }
+main .recharts-line-dots circle, main .recharts-scatter-symbol { animation: dot-pulse 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes dot-pulse { 50% { transform: scale(1.35); } }
+.gauge-live .recharts-sector:first-of-type { filter: drop-shadow(0 0 10px var(--gauge)); animation: gauge-glow 3s ease-in-out infinite; }
+@keyframes gauge-glow { 50% { filter: drop-shadow(0 0 18px var(--gauge)); } }
+
+/* Progress bars grow from zero, then a highlight keeps running along them. */
+main [class~='rounded-full'] > [class~='h-full'][class~='rounded-full'] { position: relative; overflow: hidden; transform-origin: left; animation: bar-fill 1.4s cubic-bezier(.16,1,.3,1) both; }
+[dir='rtl'] main [class~='rounded-full'] > [class~='h-full'][class~='rounded-full'] { transform-origin: right; }
+main [class~='rounded-full'] > [class~='h-full'][class~='rounded-full']::after {
+  content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+  transform: translateX(-100%); animation: bar-run 2.8s 1.4s ease-in-out infinite;
+}
+@keyframes bar-run { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
+
+/* Severity badges that need action glow softly. */
+main [class~='bg-crit/10'][class~='rounded-full'] { animation: crit-glow 2.6s ease-in-out infinite; }
+@keyframes crit-glow { 50% { box-shadow: 0 0 14px rgb(var(--crit) / 0.45); } }
+
+@media (prefers-reduced-motion: reduce) {
+  main .glass::before, main .glass::after, main .glass-strong::before, main .glass-strong::after, .chart-reveal, .chart-scan,
+  main .recharts-area-area, main .recharts-line-dots circle, main [class~='rounded-full'] > [class~='h-full'][class~='rounded-full'], main [class~='rounded-full'] > [class~='h-full'][class~='rounded-full']::after { animation: none !important; }
+  .chart-scan { display: none; }
+}
+
+/* Inner animations (table rows, progress bars) hold their start frame until their card is revealed. */
+main .glass:not(.fx-seen) tbody tr,
+main .glass:not(.fx-seen) [class~='rounded-full'] > [class~='h-full'][class~='rounded-full'],
+main .glass:not(.fx-seen) [class~='rounded-full'] > [class~='h-full'][class~='rounded-full']::after { animation-play-state: paused; }

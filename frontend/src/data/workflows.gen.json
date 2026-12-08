@@ -1,0 +1,6250 @@
+[
+ {
+  "id": "WF-01",
+  "file": "WF-01_analyst_agent.json",
+  "name": "WF-01 InsightFlow Analyst Agent",
+  "nodes": [
+   {
+    "id": "Chat Webhook",
+    "type": "webhook",
+    "kind": "trigger",
+    "x": 0,
+    "y": 300
+   },
+   {
+    "id": "Context",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 300
+   },
+   {
+    "id": "Safety Precheck",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 440,
+    "y": 300
+   },
+   {
+    "id": "Allowed?",
+    "type": "if",
+    "kind": "logic",
+    "x": 660,
+    "y": 300
+   },
+   {
+    "id": "Analyst Agent",
+    "type": "agent",
+    "kind": "ai",
+    "x": 900,
+    "y": 200
+   },
+   {
+    "id": "Groq Chat Model",
+    "type": "lmChatGroq",
+    "kind": "ai",
+    "x": 760,
+    "y": 460
+   },
+   {
+    "id": "Gemini Chat Model",
+    "type": "lmChatGoogleGemini",
+    "kind": "ai",
+    "x": 760,
+    "y": 640
+   },
+   {
+    "id": "Postgres Chat Memory",
+    "type": "memoryPostgresChat",
+    "kind": "logic",
+    "x": 880,
+    "y": 460
+   },
+   {
+    "id": "get_schema",
+    "type": "httpRequestTool",
+    "kind": "ai",
+    "x": 1000,
+    "y": 460
+   },
+   {
+    "id": "run_sql",
+    "type": "httpRequestTool",
+    "kind": "ai",
+    "x": 1120,
+    "y": 460
+   },
+   {
+    "id": "search_docs",
+    "type": "httpRequestTool",
+    "kind": "ai",
+    "x": 1240,
+    "y": 460
+   },
+   {
+    "id": "forecast",
+    "type": "httpRequestTool",
+    "kind": "ai",
+    "x": 1360,
+    "y": 460
+   },
+   {
+    "id": "churn_risk",
+    "type": "httpRequestTool",
+    "kind": "ai",
+    "x": 1480,
+    "y": 460
+   },
+   {
+    "id": "anomalies",
+    "type": "httpRequestTool",
+    "kind": "ai",
+    "x": 1600,
+    "y": 460
+   },
+   {
+    "id": "explain_customer",
+    "type": "httpRequestTool",
+    "kind": "ai",
+    "x": 1720,
+    "y": 460
+   },
+   {
+    "id": "what_if",
+    "type": "httpRequestTool",
+    "kind": "ai",
+    "x": 1840,
+    "y": 460
+   },
+   {
+    "id": "revenue_leakage",
+    "type": "httpRequestTool",
+    "kind": "ai",
+    "x": 1960,
+    "y": 460
+   },
+   {
+    "id": "root_cause",
+    "type": "httpRequestTool",
+    "kind": "ai",
+    "x": 2080,
+    "y": 460
+   },
+   {
+    "id": "business_risks",
+    "type": "httpRequestTool",
+    "kind": "ai",
+    "x": 2200,
+    "y": 460
+   },
+   {
+    "id": "Analyst Agent (Gemini fallback)",
+    "type": "agent",
+    "kind": "ai",
+    "x": 900,
+    "y": 40
+   },
+   {
+    "id": "Finalize Answer",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1180,
+    "y": 200
+   },
+   {
+    "id": "Finalize Blocked",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 900,
+    "y": 600
+   },
+   {
+    "id": "Respond",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 1420,
+    "y": 300
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 900
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 900
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 900
+   },
+   {
+    "id": "Respond Failure",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 420,
+    "y": 1060
+   }
+  ],
+  "edges": [
+   {
+    "from": "get_schema",
+    "to": "Analyst Agent",
+    "branch": -1
+   },
+   {
+    "from": "get_schema",
+    "to": "Analyst Agent (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "run_sql",
+    "to": "Analyst Agent",
+    "branch": -1
+   },
+   {
+    "from": "run_sql",
+    "to": "Analyst Agent (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "search_docs",
+    "to": "Analyst Agent",
+    "branch": -1
+   },
+   {
+    "from": "search_docs",
+    "to": "Analyst Agent (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "forecast",
+    "to": "Analyst Agent",
+    "branch": -1
+   },
+   {
+    "from": "forecast",
+    "to": "Analyst Agent (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "churn_risk",
+    "to": "Analyst Agent",
+    "branch": -1
+   },
+   {
+    "from": "churn_risk",
+    "to": "Analyst Agent (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "anomalies",
+    "to": "Analyst Agent",
+    "branch": -1
+   },
+   {
+    "from": "anomalies",
+    "to": "Analyst Agent (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "explain_customer",
+    "to": "Analyst Agent",
+    "branch": -1
+   },
+   {
+    "from": "explain_customer",
+    "to": "Analyst Agent (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "what_if",
+    "to": "Analyst Agent",
+    "branch": -1
+   },
+   {
+    "from": "what_if",
+    "to": "Analyst Agent (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "revenue_leakage",
+    "to": "Analyst Agent",
+    "branch": -1
+   },
+   {
+    "from": "revenue_leakage",
+    "to": "Analyst Agent (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "root_cause",
+    "to": "Analyst Agent",
+    "branch": -1
+   },
+   {
+    "from": "root_cause",
+    "to": "Analyst Agent (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "business_risks",
+    "to": "Analyst Agent",
+    "branch": -1
+   },
+   {
+    "from": "business_risks",
+    "to": "Analyst Agent (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Gemini Chat Model",
+    "to": "Analyst Agent (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Postgres Chat Memory",
+    "to": "Analyst Agent (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Postgres Chat Memory",
+    "to": "Analyst Agent",
+    "branch": -1
+   },
+   {
+    "from": "Analyst Agent",
+    "to": "Finalize Answer",
+    "branch": 0
+   },
+   {
+    "from": "Analyst Agent",
+    "to": "Analyst Agent (Gemini fallback)",
+    "branch": 1
+   },
+   {
+    "from": "Analyst Agent (Gemini fallback)",
+    "to": "Finalize Answer",
+    "branch": 0
+   },
+   {
+    "from": "Chat Webhook",
+    "to": "Context",
+    "branch": 0
+   },
+   {
+    "from": "Context",
+    "to": "Safety Precheck",
+    "branch": 0
+   },
+   {
+    "from": "Safety Precheck",
+    "to": "Allowed?",
+    "branch": 0
+   },
+   {
+    "from": "Safety Precheck",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Allowed?",
+    "to": "Analyst Agent",
+    "branch": 0
+   },
+   {
+    "from": "Allowed?",
+    "to": "Finalize Blocked",
+    "branch": 1
+   },
+   {
+    "from": "Groq Chat Model",
+    "to": "Analyst Agent",
+    "branch": -1
+   },
+   {
+    "from": "Finalize Answer",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Finalize Answer",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Finalize Blocked",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Finalize Blocked",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Respond Failure",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Chat Webhook"
+  ],
+  "calls": []
+ },
+ {
+  "id": "WF-02",
+  "file": "WF-02_slack_bot.json",
+  "name": "WF-02 Slack Analyst Bot",
+  "nodes": [
+   {
+    "id": "Slack Mention",
+    "type": "slackTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 300
+   },
+   {
+    "id": "Parse Message",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 300
+   },
+   {
+    "id": "Has Question?",
+    "type": "if",
+    "kind": "logic",
+    "x": 440,
+    "y": 300
+   },
+   {
+    "id": "Ask InsightFlow",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 660,
+    "y": 220
+   },
+   {
+    "id": "Format Reply",
+    "type": "code",
+    "kind": "logic",
+    "x": 880,
+    "y": 220
+   },
+   {
+    "id": "Reply in Thread",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1100,
+    "y": 220
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1320,
+    "y": 220
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 560
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 560
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 560
+   }
+  ],
+  "edges": [
+   {
+    "from": "Slack Mention",
+    "to": "Parse Message",
+    "branch": 0
+   },
+   {
+    "from": "Parse Message",
+    "to": "Has Question?",
+    "branch": 0
+   },
+   {
+    "from": "Has Question?",
+    "to": "Ask InsightFlow",
+    "branch": 0
+   },
+   {
+    "from": "Ask InsightFlow",
+    "to": "Format Reply",
+    "branch": 0
+   },
+   {
+    "from": "Ask InsightFlow",
+    "to": "Format Reply",
+    "branch": 1
+   },
+   {
+    "from": "Ask InsightFlow",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Format Reply",
+    "to": "Reply in Thread",
+    "branch": 0
+   },
+   {
+    "from": "Reply in Thread",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Slack Mention"
+  ],
+  "calls": []
+ },
+ {
+  "id": "WF-03",
+  "file": "WF-03_weekly_digest.json",
+  "name": "WF-03 Weekly KPI Digest",
+  "nodes": [
+   {
+    "id": "Every Monday 09:00",
+    "type": "scheduleTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 200
+   },
+   {
+    "id": "Run Now",
+    "type": "manualTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 400
+   },
+   {
+    "id": "Start",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 300
+   },
+   {
+    "id": "Get Weekly KPIs",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 400,
+    "y": 300
+   },
+   {
+    "id": "Get Anomalies",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 500,
+    "y": 300
+   },
+   {
+    "id": "Get Forecast",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 560,
+    "y": 300
+   },
+   {
+    "id": "Get Recommended Actions",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 590,
+    "y": 300
+   },
+   {
+    "id": "Merge Context",
+    "type": "code",
+    "kind": "logic",
+    "x": 610,
+    "y": 300
+   },
+   {
+    "id": "Write Summary",
+    "type": "chainLlm",
+    "kind": "ai",
+    "x": 620,
+    "y": 300
+   },
+   {
+    "id": "Groq Chat Model",
+    "type": "lmChatGroq",
+    "kind": "ai",
+    "x": 620,
+    "y": 500
+   },
+   {
+    "id": "Compose Digest",
+    "type": "code",
+    "kind": "logic",
+    "x": 840,
+    "y": 300
+   },
+   {
+    "id": "Save Report",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1060,
+    "y": 300
+   },
+   {
+    "id": "Post to Slack",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1280,
+    "y": 200
+   },
+   {
+    "id": "Send Email",
+    "type": "gmail",
+    "kind": "action",
+    "x": 1280,
+    "y": 400
+   },
+   {
+    "id": "Merge Deliveries",
+    "type": "merge",
+    "kind": "logic",
+    "x": 1500,
+    "y": 300
+   },
+   {
+    "id": "Record Delivery",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1720,
+    "y": 300
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1940,
+    "y": 300
+   },
+   {
+    "id": "Write Summary (Gemini fallback)",
+    "type": "chainLlm",
+    "kind": "ai",
+    "x": 840,
+    "y": 500
+   },
+   {
+    "id": "Write Summary Gemini",
+    "type": "lmChatGoogleGemini",
+    "kind": "ai",
+    "x": 840,
+    "y": 700
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 960
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 960
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 960
+   }
+  ],
+  "edges": [
+   {
+    "from": "Every Monday 09:00",
+    "to": "Start",
+    "branch": 0
+   },
+   {
+    "from": "Run Now",
+    "to": "Start",
+    "branch": 0
+   },
+   {
+    "from": "Write Summary Gemini",
+    "to": "Write Summary (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Write Summary",
+    "to": "Compose Digest",
+    "branch": 0
+   },
+   {
+    "from": "Write Summary",
+    "to": "Write Summary (Gemini fallback)",
+    "branch": 1
+   },
+   {
+    "from": "Start",
+    "to": "Get Weekly KPIs",
+    "branch": 0
+   },
+   {
+    "from": "Get Weekly KPIs",
+    "to": "Get Anomalies",
+    "branch": 0
+   },
+   {
+    "from": "Get Weekly KPIs",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Get Anomalies",
+    "to": "Get Forecast",
+    "branch": 0
+   },
+   {
+    "from": "Get Anomalies",
+    "to": "Get Forecast",
+    "branch": 1
+   },
+   {
+    "from": "Get Anomalies",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Get Forecast",
+    "to": "Get Recommended Actions",
+    "branch": 0
+   },
+   {
+    "from": "Get Forecast",
+    "to": "Get Recommended Actions",
+    "branch": 1
+   },
+   {
+    "from": "Get Forecast",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Get Recommended Actions",
+    "to": "Merge Context",
+    "branch": 0
+   },
+   {
+    "from": "Get Recommended Actions",
+    "to": "Merge Context",
+    "branch": 1
+   },
+   {
+    "from": "Get Recommended Actions",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Merge Context",
+    "to": "Write Summary",
+    "branch": 0
+   },
+   {
+    "from": "Compose Digest",
+    "to": "Save Report",
+    "branch": 0
+   },
+   {
+    "from": "Write Summary (Gemini fallback)",
+    "to": "Compose Digest",
+    "branch": 0
+   },
+   {
+    "from": "Groq Chat Model",
+    "to": "Write Summary",
+    "branch": -1
+   },
+   {
+    "from": "Save Report",
+    "to": "Post to Slack",
+    "branch": 0
+   },
+   {
+    "from": "Save Report",
+    "to": "Send Email",
+    "branch": 0
+   },
+   {
+    "from": "Save Report",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Post to Slack",
+    "to": "Merge Deliveries",
+    "branch": 0
+   },
+   {
+    "from": "Send Email",
+    "to": "Merge Deliveries",
+    "branch": 0
+   },
+   {
+    "from": "Merge Deliveries",
+    "to": "Record Delivery",
+    "branch": 0
+   },
+   {
+    "from": "Record Delivery",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Every Monday 09:00",
+   "Run Now"
+  ],
+  "calls": []
+ },
+ {
+  "id": "WF-04",
+  "file": "WF-04_anomaly_alerts.json",
+  "name": "WF-04 Daily Anomaly Alerts",
+  "nodes": [
+   {
+    "id": "Daily 08:00",
+    "type": "scheduleTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 200
+   },
+   {
+    "id": "Simulate Anomaly (test)",
+    "type": "manualTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 420
+   },
+   {
+    "id": "Real Run",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 200
+   },
+   {
+    "id": "Test Run",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 420
+   },
+   {
+    "id": "Detect Anomalies",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 440,
+    "y": 300
+   },
+   {
+    "id": "New Alerts?",
+    "type": "if",
+    "kind": "logic",
+    "x": 660,
+    "y": 300
+   },
+   {
+    "id": "One Item per Alert",
+    "type": "splitOut",
+    "kind": "logic",
+    "x": 880,
+    "y": 220
+   },
+   {
+    "id": "Explain Alert",
+    "type": "chainLlm",
+    "kind": "ai",
+    "x": 1100,
+    "y": 220
+   },
+   {
+    "id": "Groq Chat Model",
+    "type": "lmChatGroq",
+    "kind": "ai",
+    "x": 1100,
+    "y": 420
+   },
+   {
+    "id": "Format Alert",
+    "type": "code",
+    "kind": "logic",
+    "x": 1320,
+    "y": 220
+   },
+   {
+    "id": "Post Alert",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1540,
+    "y": 220
+   },
+   {
+    "id": "Mark Notified",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1760,
+    "y": 220
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1980,
+    "y": 220
+   },
+   {
+    "id": "Log No Alerts",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 880,
+    "y": 440
+   },
+   {
+    "id": "Explain Alert (Gemini fallback)",
+    "type": "chainLlm",
+    "kind": "ai",
+    "x": 1320,
+    "y": 420
+   },
+   {
+    "id": "Explain Alert Gemini",
+    "type": "lmChatGoogleGemini",
+    "kind": "ai",
+    "x": 1320,
+    "y": 620
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 880
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 880
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 880
+   }
+  ],
+  "edges": [
+   {
+    "from": "Daily 08:00",
+    "to": "Real Run",
+    "branch": 0
+   },
+   {
+    "from": "Simulate Anomaly (test)",
+    "to": "Test Run",
+    "branch": 0
+   },
+   {
+    "from": "Real Run",
+    "to": "Detect Anomalies",
+    "branch": 0
+   },
+   {
+    "from": "Test Run",
+    "to": "Detect Anomalies",
+    "branch": 0
+   },
+   {
+    "from": "Detect Anomalies",
+    "to": "New Alerts?",
+    "branch": 0
+   },
+   {
+    "from": "Detect Anomalies",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "New Alerts?",
+    "to": "One Item per Alert",
+    "branch": 0
+   },
+   {
+    "from": "New Alerts?",
+    "to": "Log No Alerts",
+    "branch": 1
+   },
+   {
+    "from": "One Item per Alert",
+    "to": "Explain Alert",
+    "branch": 0
+   },
+   {
+    "from": "Explain Alert",
+    "to": "Format Alert",
+    "branch": 0
+   },
+   {
+    "from": "Explain Alert",
+    "to": "Explain Alert (Gemini fallback)",
+    "branch": 1
+   },
+   {
+    "from": "Format Alert",
+    "to": "Post Alert",
+    "branch": 0
+   },
+   {
+    "from": "Post Alert",
+    "to": "Mark Notified",
+    "branch": 0
+   },
+   {
+    "from": "Mark Notified",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Mark Notified",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Groq Chat Model",
+    "to": "Explain Alert",
+    "branch": -1
+   },
+   {
+    "from": "Explain Alert Gemini",
+    "to": "Explain Alert (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Explain Alert (Gemini fallback)",
+    "to": "Format Alert",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Daily 08:00",
+   "Simulate Anomaly (test)"
+  ],
+  "calls": []
+ },
+ {
+  "id": "WF-05",
+  "file": "WF-05_ml_tools.json",
+  "name": "WF-05 ML Tools & Model Ops",
+  "nodes": [
+   {
+    "id": "ML Webhook",
+    "type": "webhook",
+    "kind": "trigger",
+    "x": 0,
+    "y": 200
+   },
+   {
+    "id": "Route Action",
+    "type": "switch",
+    "kind": "logic",
+    "x": 220,
+    "y": 200
+   },
+   {
+    "id": "Forecast",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 460,
+    "y": -80
+   },
+   {
+    "id": "Churn",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 460,
+    "y": 20
+   },
+   {
+    "id": "Explain",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 460,
+    "y": 120
+   },
+   {
+    "id": "Anomalies",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 460,
+    "y": 220
+   },
+   {
+    "id": "Model Versions",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 460,
+    "y": 320
+   },
+   {
+    "id": "Model Drift",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 460,
+    "y": 420
+   },
+   {
+    "id": "Model Health",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 460,
+    "y": 520
+   },
+   {
+    "id": "Promotion Gate",
+    "type": "code",
+    "kind": "logic",
+    "x": 460,
+    "y": 640
+   },
+   {
+    "id": "Gate Passed?",
+    "type": "if",
+    "kind": "logic",
+    "x": 680,
+    "y": 640
+   },
+   {
+    "id": "Promote or Rollback",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 900,
+    "y": 600
+   },
+   {
+    "id": "Gate Refused",
+    "type": "set",
+    "kind": "logic",
+    "x": 900,
+    "y": 740
+   },
+   {
+    "id": "Unknown Action",
+    "type": "set",
+    "kind": "logic",
+    "x": 460,
+    "y": 860
+   },
+   {
+    "id": "Respond",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 1120,
+    "y": 300
+   },
+   {
+    "id": "Sunday 02:00",
+    "type": "scheduleTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 1100
+   },
+   {
+    "id": "List Models",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 220,
+    "y": 1100
+   },
+   {
+    "id": "Retrainable Models",
+    "type": "code",
+    "kind": "logic",
+    "x": 440,
+    "y": 1100
+   },
+   {
+    "id": "Start Retrain",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 660,
+    "y": 1100
+   },
+   {
+    "id": "Wait 5 min",
+    "type": "wait",
+    "kind": "logic",
+    "x": 880,
+    "y": 1100
+   },
+   {
+    "id": "Retrain Status",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1100,
+    "y": 1100
+   },
+   {
+    "id": "Still Running?",
+    "type": "if",
+    "kind": "logic",
+    "x": 1320,
+    "y": 1100
+   },
+   {
+    "id": "Drift After Retrain",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1540,
+    "y": 1180
+   },
+   {
+    "id": "Retrain Report",
+    "type": "code",
+    "kind": "logic",
+    "x": 1760,
+    "y": 1180
+   },
+   {
+    "id": "Notify Team",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1980,
+    "y": 1180
+   },
+   {
+    "id": "Log Retrain",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2200,
+    "y": 1180
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 1440
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 1440
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 1440
+   },
+   {
+    "id": "Respond Failure",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 420,
+    "y": 1600
+   }
+  ],
+  "edges": [
+   {
+    "from": "ML Webhook",
+    "to": "Route Action",
+    "branch": 0
+   },
+   {
+    "from": "Route Action",
+    "to": "Forecast",
+    "branch": 0
+   },
+   {
+    "from": "Route Action",
+    "to": "Churn",
+    "branch": 1
+   },
+   {
+    "from": "Route Action",
+    "to": "Explain",
+    "branch": 2
+   },
+   {
+    "from": "Route Action",
+    "to": "Anomalies",
+    "branch": 3
+   },
+   {
+    "from": "Route Action",
+    "to": "Model Versions",
+    "branch": 4
+   },
+   {
+    "from": "Route Action",
+    "to": "Model Drift",
+    "branch": 5
+   },
+   {
+    "from": "Route Action",
+    "to": "Model Health",
+    "branch": 6
+   },
+   {
+    "from": "Route Action",
+    "to": "Promotion Gate",
+    "branch": 7
+   },
+   {
+    "from": "Route Action",
+    "to": "Promotion Gate",
+    "branch": 8
+   },
+   {
+    "from": "Route Action",
+    "to": "Unknown Action",
+    "branch": 9
+   },
+   {
+    "from": "Forecast",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Forecast",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Churn",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Churn",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Explain",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Explain",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Anomalies",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Anomalies",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Model Versions",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Model Versions",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Model Drift",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Model Drift",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Model Health",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Model Health",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Unknown Action",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Promotion Gate",
+    "to": "Gate Passed?",
+    "branch": 0
+   },
+   {
+    "from": "Gate Passed?",
+    "to": "Promote or Rollback",
+    "branch": 0
+   },
+   {
+    "from": "Gate Passed?",
+    "to": "Gate Refused",
+    "branch": 1
+   },
+   {
+    "from": "Promote or Rollback",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Promote or Rollback",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Gate Refused",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Sunday 02:00",
+    "to": "List Models",
+    "branch": 0
+   },
+   {
+    "from": "List Models",
+    "to": "Retrainable Models",
+    "branch": 0
+   },
+   {
+    "from": "List Models",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Retrainable Models",
+    "to": "Start Retrain",
+    "branch": 0
+   },
+   {
+    "from": "Start Retrain",
+    "to": "Wait 5 min",
+    "branch": 0
+   },
+   {
+    "from": "Start Retrain",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Wait 5 min",
+    "to": "Retrain Status",
+    "branch": 0
+   },
+   {
+    "from": "Retrain Status",
+    "to": "Still Running?",
+    "branch": 0
+   },
+   {
+    "from": "Retrain Status",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Still Running?",
+    "to": "Wait 5 min",
+    "branch": 0
+   },
+   {
+    "from": "Still Running?",
+    "to": "Drift After Retrain",
+    "branch": 1
+   },
+   {
+    "from": "Drift After Retrain",
+    "to": "Retrain Report",
+    "branch": 0
+   },
+   {
+    "from": "Drift After Retrain",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Retrain Report",
+    "to": "Notify Team",
+    "branch": 0
+   },
+   {
+    "from": "Notify Team",
+    "to": "Log Retrain",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Respond Failure",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "ML Webhook",
+   "Sunday 02:00"
+  ],
+  "calls": []
+ },
+ {
+  "id": "WF-06",
+  "file": "WF-06_test_suite.json",
+  "name": "WF-06 Agent Accuracy Test Suite",
+  "nodes": [
+   {
+    "id": "Run Test Suite",
+    "type": "manualTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 300
+   },
+   {
+    "id": "Get Test Cases",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 220,
+    "y": 300
+   },
+   {
+    "id": "Prepare Cases",
+    "type": "code",
+    "kind": "logic",
+    "x": 440,
+    "y": 300
+   },
+   {
+    "id": "One at a Time",
+    "type": "splitInBatches",
+    "kind": "logic",
+    "x": 660,
+    "y": 300
+   },
+   {
+    "id": "Ask Agent",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 900,
+    "y": 380
+   },
+   {
+    "id": "Score Answer",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1120,
+    "y": 380
+   },
+   {
+    "id": "Summarise",
+    "type": "code",
+    "kind": "logic",
+    "x": 900,
+    "y": 160
+   },
+   {
+    "id": "Post Result",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1120,
+    "y": 100
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1340,
+    "y": 100
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 640
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 640
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 640
+   }
+  ],
+  "edges": [
+   {
+    "from": "Run Test Suite",
+    "to": "Get Test Cases",
+    "branch": 0
+   },
+   {
+    "from": "Get Test Cases",
+    "to": "Prepare Cases",
+    "branch": 0
+   },
+   {
+    "from": "Get Test Cases",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Prepare Cases",
+    "to": "One at a Time",
+    "branch": 0
+   },
+   {
+    "from": "One at a Time",
+    "to": "Summarise",
+    "branch": 0
+   },
+   {
+    "from": "One at a Time",
+    "to": "Ask Agent",
+    "branch": 1
+   },
+   {
+    "from": "Ask Agent",
+    "to": "Score Answer",
+    "branch": 0
+   },
+   {
+    "from": "Score Answer",
+    "to": "One at a Time",
+    "branch": 0
+   },
+   {
+    "from": "Summarise",
+    "to": "Post Result",
+    "branch": 0
+   },
+   {
+    "from": "Post Result",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Run Test Suite"
+  ],
+  "calls": []
+ },
+ {
+  "id": "WF-07",
+  "file": "WF-07_smart_data_pipeline.json",
+  "name": "WF-07 Smart Data Pipeline",
+  "nodes": [
+   {
+    "id": "Ingest Webhook",
+    "type": "webhook",
+    "kind": "trigger",
+    "x": 0,
+    "y": 200
+   },
+   {
+    "id": "Context",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 200
+   },
+   {
+    "id": "Download File",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 440,
+    "y": 200
+   },
+   {
+    "id": "Upload to Staging",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 660,
+    "y": 200
+   },
+   {
+    "id": "Assess Batch",
+    "type": "code",
+    "kind": "logic",
+    "x": 880,
+    "y": 200
+   },
+   {
+    "id": "Respond Intake",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 1100,
+    "y": 200
+   },
+   {
+    "id": "Awaiting Approval?",
+    "type": "if",
+    "kind": "logic",
+    "x": 1320,
+    "y": 200
+   },
+   {
+    "id": "Auto Approve?",
+    "type": "if",
+    "kind": "logic",
+    "x": 1540,
+    "y": 120
+   },
+   {
+    "id": "Ask Reviewer",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1760,
+    "y": 300
+   },
+   {
+    "id": "Wait for Reviewer",
+    "type": "wait",
+    "kind": "logic",
+    "x": 1980,
+    "y": 300
+   },
+   {
+    "id": "Read Decision",
+    "type": "code",
+    "kind": "logic",
+    "x": 2200,
+    "y": 300
+   },
+   {
+    "id": "Decision?",
+    "type": "switch",
+    "kind": "logic",
+    "x": 2420,
+    "y": 300
+   },
+   {
+    "id": "Approve Batch",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2640,
+    "y": 120
+   },
+   {
+    "id": "Reject Batch",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2640,
+    "y": 420
+   },
+   {
+    "id": "Summarise",
+    "type": "code",
+    "kind": "logic",
+    "x": 2860,
+    "y": 300
+   },
+   {
+    "id": "Notify Result",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 3080,
+    "y": 300
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 3300,
+    "y": 300
+   },
+   {
+    "id": "Log Skipped",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1540,
+    "y": 480
+   },
+   {
+    "id": "Every 6 hours",
+    "type": "scheduleTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 700
+   },
+   {
+    "id": "List Awaiting Batches",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 220,
+    "y": 700
+   },
+   {
+    "id": "Find Stale Batches",
+    "type": "code",
+    "kind": "logic",
+    "x": 440,
+    "y": 700
+   },
+   {
+    "id": "Any Stale?",
+    "type": "if",
+    "kind": "logic",
+    "x": 660,
+    "y": 700
+   },
+   {
+    "id": "Remind Reviewers",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 880,
+    "y": 640
+   },
+   {
+    "id": "Log Reminder",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1100,
+    "y": 700
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 960
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 960
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 960
+   },
+   {
+    "id": "Respond Failure",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 420,
+    "y": 1120
+   }
+  ],
+  "edges": [
+   {
+    "from": "Ingest Webhook",
+    "to": "Context",
+    "branch": 0
+   },
+   {
+    "from": "Context",
+    "to": "Download File",
+    "branch": 0
+   },
+   {
+    "from": "Download File",
+    "to": "Upload to Staging",
+    "branch": 0
+   },
+   {
+    "from": "Download File",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Upload to Staging",
+    "to": "Assess Batch",
+    "branch": 0
+   },
+   {
+    "from": "Upload to Staging",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Assess Batch",
+    "to": "Respond Intake",
+    "branch": 0
+   },
+   {
+    "from": "Respond Intake",
+    "to": "Awaiting Approval?",
+    "branch": 0
+   },
+   {
+    "from": "Awaiting Approval?",
+    "to": "Auto Approve?",
+    "branch": 0
+   },
+   {
+    "from": "Awaiting Approval?",
+    "to": "Log Skipped",
+    "branch": 1
+   },
+   {
+    "from": "Auto Approve?",
+    "to": "Approve Batch",
+    "branch": 0
+   },
+   {
+    "from": "Auto Approve?",
+    "to": "Ask Reviewer",
+    "branch": 1
+   },
+   {
+    "from": "Ask Reviewer",
+    "to": "Wait for Reviewer",
+    "branch": 0
+   },
+   {
+    "from": "Wait for Reviewer",
+    "to": "Read Decision",
+    "branch": 0
+   },
+   {
+    "from": "Read Decision",
+    "to": "Decision?",
+    "branch": 0
+   },
+   {
+    "from": "Decision?",
+    "to": "Approve Batch",
+    "branch": 0
+   },
+   {
+    "from": "Decision?",
+    "to": "Reject Batch",
+    "branch": 1
+   },
+   {
+    "from": "Decision?",
+    "to": "Reject Batch",
+    "branch": 2
+   },
+   {
+    "from": "Approve Batch",
+    "to": "Summarise",
+    "branch": 0
+   },
+   {
+    "from": "Approve Batch",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Reject Batch",
+    "to": "Summarise",
+    "branch": 0
+   },
+   {
+    "from": "Reject Batch",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Summarise",
+    "to": "Notify Result",
+    "branch": 0
+   },
+   {
+    "from": "Notify Result",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Every 6 hours",
+    "to": "List Awaiting Batches",
+    "branch": 0
+   },
+   {
+    "from": "List Awaiting Batches",
+    "to": "Find Stale Batches",
+    "branch": 0
+   },
+   {
+    "from": "List Awaiting Batches",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Find Stale Batches",
+    "to": "Any Stale?",
+    "branch": 0
+   },
+   {
+    "from": "Any Stale?",
+    "to": "Remind Reviewers",
+    "branch": 0
+   },
+   {
+    "from": "Any Stale?",
+    "to": "Log Reminder",
+    "branch": 1
+   },
+   {
+    "from": "Remind Reviewers",
+    "to": "Log Reminder",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Respond Failure",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Ingest Webhook",
+   "Every 6 hours"
+  ],
+  "calls": []
+ },
+ {
+  "id": "WF-08",
+  "file": "WF-08_multi_agent_decision_engine.json",
+  "name": "WF-08 Multi-Agent Decision Engine",
+  "nodes": [
+   {
+    "id": "Decision Webhook",
+    "type": "webhook",
+    "kind": "trigger",
+    "x": 0,
+    "y": 300
+   },
+   {
+    "id": "Context",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 300
+   },
+   {
+    "id": "Safety Precheck",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 440,
+    "y": 300
+   },
+   {
+    "id": "Allowed?",
+    "type": "if",
+    "kind": "logic",
+    "x": 660,
+    "y": 300
+   },
+   {
+    "id": "Groq Chat Model",
+    "type": "lmChatGroq",
+    "kind": "ai",
+    "x": 900,
+    "y": 700
+   },
+   {
+    "id": "Gemini Chat Model",
+    "type": "lmChatGoogleGemini",
+    "kind": "ai",
+    "x": 1100,
+    "y": 700
+   },
+   {
+    "id": "Intent Router",
+    "type": "agent",
+    "kind": "ai",
+    "x": 900,
+    "y": 120
+   },
+   {
+    "id": "Intent Router (Gemini fallback)",
+    "type": "agent",
+    "kind": "ai",
+    "x": 1100,
+    "y": 260
+   },
+   {
+    "id": "Intent Router Parser",
+    "type": "outputParserStructured",
+    "kind": "ai",
+    "x": 900,
+    "y": 420
+   },
+   {
+    "id": "Plan",
+    "type": "code",
+    "kind": "logic",
+    "x": 1160,
+    "y": 120
+   },
+   {
+    "id": "Route Question",
+    "type": "switch",
+    "kind": "logic",
+    "x": 1380,
+    "y": 120
+   },
+   {
+    "id": "Get Schema",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1620,
+    "y": -120
+   },
+   {
+    "id": "Prepare SQL Request",
+    "type": "code",
+    "kind": "logic",
+    "x": 1840,
+    "y": -120
+   },
+   {
+    "id": "SQL Writer",
+    "type": "agent",
+    "kind": "ai",
+    "x": 2060,
+    "y": -120
+   },
+   {
+    "id": "SQL Writer (Gemini fallback)",
+    "type": "agent",
+    "kind": "ai",
+    "x": 2260,
+    "y": 20
+   },
+   {
+    "id": "SQL Writer Parser",
+    "type": "outputParserStructured",
+    "kind": "ai",
+    "x": 2060,
+    "y": 180
+   },
+   {
+    "id": "Carry SQL",
+    "type": "code",
+    "kind": "logic",
+    "x": 2320,
+    "y": -120
+   },
+   {
+    "id": "SQL Security Validator (API guard)",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2540,
+    "y": -120
+   },
+   {
+    "id": "SQL Result",
+    "type": "code",
+    "kind": "logic",
+    "x": 2760,
+    "y": -120
+   },
+   {
+    "id": "SQL OK?",
+    "type": "if",
+    "kind": "logic",
+    "x": 2980,
+    "y": -120
+   },
+   {
+    "id": "Attempts Left?",
+    "type": "if",
+    "kind": "logic",
+    "x": 3200,
+    "y": 40
+   },
+   {
+    "id": "Prepare SQL Retry",
+    "type": "code",
+    "kind": "logic",
+    "x": 3420,
+    "y": 40
+   },
+   {
+    "id": "SQL Evidence",
+    "type": "code",
+    "kind": "logic",
+    "x": 3200,
+    "y": -200
+   },
+   {
+    "id": "Also Needs Forecast?",
+    "type": "if",
+    "kind": "logic",
+    "x": 3420,
+    "y": -200
+   },
+   {
+    "id": "Combined Forecast",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 3640,
+    "y": -260
+   },
+   {
+    "id": "Add Forecast",
+    "type": "code",
+    "kind": "logic",
+    "x": 3860,
+    "y": -260
+   },
+   {
+    "id": "ML Tool?",
+    "type": "switch",
+    "kind": "logic",
+    "x": 1620,
+    "y": 120
+   },
+   {
+    "id": "ML Forecast",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1860,
+    "y": 40
+   },
+   {
+    "id": "ML Churn",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1860,
+    "y": 140
+   },
+   {
+    "id": "ML Anomalies",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1860,
+    "y": 240
+   },
+   {
+    "id": "Search Docs",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1620,
+    "y": 340
+   },
+   {
+    "id": "What-If Simulation",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1620,
+    "y": 460
+   },
+   {
+    "id": "Out of Scope",
+    "type": "code",
+    "kind": "logic",
+    "x": 1620,
+    "y": 580
+   },
+   {
+    "id": "Tool Evidence",
+    "type": "code",
+    "kind": "logic",
+    "x": 2100,
+    "y": 240
+   },
+   {
+    "id": "Analyst Input",
+    "type": "code",
+    "kind": "logic",
+    "x": 4100,
+    "y": 120
+   },
+   {
+    "id": "Data Analyst",
+    "type": "agent",
+    "kind": "ai",
+    "x": 4320,
+    "y": 120
+   },
+   {
+    "id": "Data Analyst (Gemini fallback)",
+    "type": "agent",
+    "kind": "ai",
+    "x": 4520,
+    "y": 260
+   },
+   {
+    "id": "Data Analyst Parser",
+    "type": "outputParserStructured",
+    "kind": "ai",
+    "x": 4320,
+    "y": 420
+   },
+   {
+    "id": "Analysis",
+    "type": "code",
+    "kind": "logic",
+    "x": 4580,
+    "y": 120
+   },
+   {
+    "id": "Business Critic",
+    "type": "agent",
+    "kind": "ai",
+    "x": 4800,
+    "y": 120
+   },
+   {
+    "id": "Business Critic (Gemini fallback)",
+    "type": "agent",
+    "kind": "ai",
+    "x": 5000,
+    "y": 260
+   },
+   {
+    "id": "Business Critic Parser",
+    "type": "outputParserStructured",
+    "kind": "ai",
+    "x": 4800,
+    "y": 420
+   },
+   {
+    "id": "Critic Verdict",
+    "type": "code",
+    "kind": "logic",
+    "x": 5060,
+    "y": 120
+   },
+   {
+    "id": "Needs Revision?",
+    "type": "if",
+    "kind": "logic",
+    "x": 5280,
+    "y": 120
+   },
+   {
+    "id": "Decision Advisor",
+    "type": "agent",
+    "kind": "ai",
+    "x": 5500,
+    "y": 220
+   },
+   {
+    "id": "Decision Advisor (Gemini fallback)",
+    "type": "agent",
+    "kind": "ai",
+    "x": 5700,
+    "y": 360
+   },
+   {
+    "id": "Decision Advisor Parser",
+    "type": "outputParserStructured",
+    "kind": "ai",
+    "x": 5500,
+    "y": 520
+   },
+   {
+    "id": "Compose Answer",
+    "type": "code",
+    "kind": "logic",
+    "x": 5760,
+    "y": 220
+   },
+   {
+    "id": "Finalize Answer",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 5980,
+    "y": 220
+   },
+   {
+    "id": "Build Response",
+    "type": "code",
+    "kind": "logic",
+    "x": 6200,
+    "y": 220
+   },
+   {
+    "id": "Respond",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 6420,
+    "y": 220
+   },
+   {
+    "id": "Finalize Blocked",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 900,
+    "y": 520
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 6640,
+    "y": 220
+   },
+   {
+    "id": "Respond Blocked",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 1120,
+    "y": 520
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 960
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 960
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 960
+   },
+   {
+    "id": "Respond Failure",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 420,
+    "y": 1120
+   }
+  ],
+  "edges": [
+   {
+    "from": "Intent Router Parser",
+    "to": "Intent Router",
+    "branch": -1
+   },
+   {
+    "from": "Intent Router Parser",
+    "to": "Intent Router (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Groq Chat Model",
+    "to": "Intent Router",
+    "branch": -1
+   },
+   {
+    "from": "Groq Chat Model",
+    "to": "SQL Writer",
+    "branch": -1
+   },
+   {
+    "from": "Groq Chat Model",
+    "to": "Data Analyst",
+    "branch": -1
+   },
+   {
+    "from": "Groq Chat Model",
+    "to": "Business Critic",
+    "branch": -1
+   },
+   {
+    "from": "Groq Chat Model",
+    "to": "Decision Advisor",
+    "branch": -1
+   },
+   {
+    "from": "Gemini Chat Model",
+    "to": "Intent Router (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Gemini Chat Model",
+    "to": "SQL Writer (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Gemini Chat Model",
+    "to": "Data Analyst (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Gemini Chat Model",
+    "to": "Business Critic (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Gemini Chat Model",
+    "to": "Decision Advisor (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Intent Router",
+    "to": "Plan",
+    "branch": 0
+   },
+   {
+    "from": "Intent Router",
+    "to": "Intent Router (Gemini fallback)",
+    "branch": 1
+   },
+   {
+    "from": "Intent Router (Gemini fallback)",
+    "to": "Plan",
+    "branch": 0
+   },
+   {
+    "from": "SQL Writer Parser",
+    "to": "SQL Writer",
+    "branch": -1
+   },
+   {
+    "from": "SQL Writer Parser",
+    "to": "SQL Writer (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "SQL Writer",
+    "to": "Carry SQL",
+    "branch": 0
+   },
+   {
+    "from": "SQL Writer",
+    "to": "SQL Writer (Gemini fallback)",
+    "branch": 1
+   },
+   {
+    "from": "Data Analyst Parser",
+    "to": "Data Analyst",
+    "branch": -1
+   },
+   {
+    "from": "Data Analyst Parser",
+    "to": "Data Analyst (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Data Analyst",
+    "to": "Analysis",
+    "branch": 0
+   },
+   {
+    "from": "Data Analyst",
+    "to": "Data Analyst (Gemini fallback)",
+    "branch": 1
+   },
+   {
+    "from": "Business Critic Parser",
+    "to": "Business Critic",
+    "branch": -1
+   },
+   {
+    "from": "Business Critic Parser",
+    "to": "Business Critic (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Business Critic",
+    "to": "Critic Verdict",
+    "branch": 0
+   },
+   {
+    "from": "Business Critic",
+    "to": "Business Critic (Gemini fallback)",
+    "branch": 1
+   },
+   {
+    "from": "Business Critic (Gemini fallback)",
+    "to": "Critic Verdict",
+    "branch": 0
+   },
+   {
+    "from": "Decision Advisor Parser",
+    "to": "Decision Advisor",
+    "branch": -1
+   },
+   {
+    "from": "Decision Advisor Parser",
+    "to": "Decision Advisor (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Decision Advisor",
+    "to": "Compose Answer",
+    "branch": 0
+   },
+   {
+    "from": "Decision Advisor",
+    "to": "Decision Advisor (Gemini fallback)",
+    "branch": 1
+   },
+   {
+    "from": "Decision Advisor (Gemini fallback)",
+    "to": "Compose Answer",
+    "branch": 0
+   },
+   {
+    "from": "Decision Webhook",
+    "to": "Context",
+    "branch": 0
+   },
+   {
+    "from": "Context",
+    "to": "Safety Precheck",
+    "branch": 0
+   },
+   {
+    "from": "Safety Precheck",
+    "to": "Allowed?",
+    "branch": 0
+   },
+   {
+    "from": "Safety Precheck",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Allowed?",
+    "to": "Intent Router",
+    "branch": 0
+   },
+   {
+    "from": "Allowed?",
+    "to": "Finalize Blocked",
+    "branch": 1
+   },
+   {
+    "from": "Finalize Blocked",
+    "to": "Respond Blocked",
+    "branch": 0
+   },
+   {
+    "from": "Finalize Blocked",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Plan",
+    "to": "Route Question",
+    "branch": 0
+   },
+   {
+    "from": "Route Question",
+    "to": "Get Schema",
+    "branch": 0
+   },
+   {
+    "from": "Route Question",
+    "to": "ML Tool?",
+    "branch": 1
+   },
+   {
+    "from": "Route Question",
+    "to": "Search Docs",
+    "branch": 2
+   },
+   {
+    "from": "Route Question",
+    "to": "What-If Simulation",
+    "branch": 3
+   },
+   {
+    "from": "Route Question",
+    "to": "Get Schema",
+    "branch": 4
+   },
+   {
+    "from": "Route Question",
+    "to": "Out of Scope",
+    "branch": 5
+   },
+   {
+    "from": "Get Schema",
+    "to": "Prepare SQL Request",
+    "branch": 0
+   },
+   {
+    "from": "Get Schema",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Prepare SQL Request",
+    "to": "SQL Writer",
+    "branch": 0
+   },
+   {
+    "from": "SQL Writer (Gemini fallback)",
+    "to": "Carry SQL",
+    "branch": 0
+   },
+   {
+    "from": "Carry SQL",
+    "to": "SQL Security Validator (API guard)",
+    "branch": 0
+   },
+   {
+    "from": "SQL Security Validator (API guard)",
+    "to": "SQL Result",
+    "branch": 0
+   },
+   {
+    "from": "SQL Security Validator (API guard)",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "SQL Result",
+    "to": "SQL OK?",
+    "branch": 0
+   },
+   {
+    "from": "SQL OK?",
+    "to": "SQL Evidence",
+    "branch": 0
+   },
+   {
+    "from": "SQL OK?",
+    "to": "Attempts Left?",
+    "branch": 1
+   },
+   {
+    "from": "Attempts Left?",
+    "to": "Prepare SQL Retry",
+    "branch": 0
+   },
+   {
+    "from": "Attempts Left?",
+    "to": "SQL Evidence",
+    "branch": 1
+   },
+   {
+    "from": "Prepare SQL Retry",
+    "to": "SQL Writer",
+    "branch": 0
+   },
+   {
+    "from": "SQL Evidence",
+    "to": "Also Needs Forecast?",
+    "branch": 0
+   },
+   {
+    "from": "Also Needs Forecast?",
+    "to": "Combined Forecast",
+    "branch": 0
+   },
+   {
+    "from": "Also Needs Forecast?",
+    "to": "Analyst Input",
+    "branch": 1
+   },
+   {
+    "from": "Combined Forecast",
+    "to": "Add Forecast",
+    "branch": 0
+   },
+   {
+    "from": "Combined Forecast",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Add Forecast",
+    "to": "Analyst Input",
+    "branch": 0
+   },
+   {
+    "from": "ML Tool?",
+    "to": "ML Forecast",
+    "branch": 0
+   },
+   {
+    "from": "ML Tool?",
+    "to": "ML Churn",
+    "branch": 1
+   },
+   {
+    "from": "ML Tool?",
+    "to": "ML Anomalies",
+    "branch": 2
+   },
+   {
+    "from": "ML Forecast",
+    "to": "Tool Evidence",
+    "branch": 0
+   },
+   {
+    "from": "ML Forecast",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "ML Churn",
+    "to": "Tool Evidence",
+    "branch": 0
+   },
+   {
+    "from": "ML Churn",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "ML Anomalies",
+    "to": "Tool Evidence",
+    "branch": 0
+   },
+   {
+    "from": "ML Anomalies",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Search Docs",
+    "to": "Tool Evidence",
+    "branch": 0
+   },
+   {
+    "from": "Search Docs",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "What-If Simulation",
+    "to": "Tool Evidence",
+    "branch": 0
+   },
+   {
+    "from": "What-If Simulation",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Tool Evidence",
+    "to": "Analyst Input",
+    "branch": 0
+   },
+   {
+    "from": "Out of Scope",
+    "to": "Analyst Input",
+    "branch": 0
+   },
+   {
+    "from": "Analyst Input",
+    "to": "Data Analyst",
+    "branch": 0
+   },
+   {
+    "from": "Data Analyst (Gemini fallback)",
+    "to": "Analysis",
+    "branch": 0
+   },
+   {
+    "from": "Analysis",
+    "to": "Business Critic",
+    "branch": 0
+   },
+   {
+    "from": "Critic Verdict",
+    "to": "Needs Revision?",
+    "branch": 0
+   },
+   {
+    "from": "Needs Revision?",
+    "to": "Analyst Input",
+    "branch": 0
+   },
+   {
+    "from": "Needs Revision?",
+    "to": "Decision Advisor",
+    "branch": 1
+   },
+   {
+    "from": "Compose Answer",
+    "to": "Finalize Answer",
+    "branch": 0
+   },
+   {
+    "from": "Finalize Answer",
+    "to": "Build Response",
+    "branch": 0
+   },
+   {
+    "from": "Finalize Answer",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Build Response",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Respond",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Respond Failure",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Decision Webhook"
+  ],
+  "calls": []
+ },
+ {
+  "id": "WF-09",
+  "file": "WF-09_revenue_leakage_detection.json",
+  "name": "WF-09 Revenue Leakage Detection",
+  "nodes": [
+   {
+    "id": "Daily 07:30",
+    "type": "scheduleTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 200
+   },
+   {
+    "id": "Run Now",
+    "type": "manualTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 400
+   },
+   {
+    "id": "Start",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 300
+   },
+   {
+    "id": "Get Leakage",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 440,
+    "y": 300
+   },
+   {
+    "id": "Evaluate Leakage",
+    "type": "code",
+    "kind": "logic",
+    "x": 660,
+    "y": 300
+   },
+   {
+    "id": "Material Leakage?",
+    "type": "if",
+    "kind": "logic",
+    "x": 880,
+    "y": 300
+   },
+   {
+    "id": "Create Incident",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1100,
+    "y": 220
+   },
+   {
+    "id": "Incident Ref",
+    "type": "code",
+    "kind": "logic",
+    "x": 1320,
+    "y": 220
+   },
+   {
+    "id": "Still Open?",
+    "type": "if",
+    "kind": "logic",
+    "x": 1430,
+    "y": 220
+   },
+   {
+    "id": "Optimise Strategy (WF-17)",
+    "type": "executeWorkflow",
+    "kind": "action",
+    "x": 1540,
+    "y": 220
+   },
+   {
+    "id": "Request Approval (WF-16)",
+    "type": "executeWorkflow",
+    "kind": "action",
+    "x": 1760,
+    "y": 220
+   },
+   {
+    "id": "Alert Leakage",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1980,
+    "y": 220
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2200,
+    "y": 220
+   },
+   {
+    "id": "Log No Leakage",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1100,
+    "y": 440
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 700
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 700
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 700
+   }
+  ],
+  "edges": [
+   {
+    "from": "Daily 07:30",
+    "to": "Start",
+    "branch": 0
+   },
+   {
+    "from": "Run Now",
+    "to": "Start",
+    "branch": 0
+   },
+   {
+    "from": "Start",
+    "to": "Get Leakage",
+    "branch": 0
+   },
+   {
+    "from": "Get Leakage",
+    "to": "Evaluate Leakage",
+    "branch": 0
+   },
+   {
+    "from": "Get Leakage",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Evaluate Leakage",
+    "to": "Material Leakage?",
+    "branch": 0
+   },
+   {
+    "from": "Material Leakage?",
+    "to": "Create Incident",
+    "branch": 0
+   },
+   {
+    "from": "Material Leakage?",
+    "to": "Log No Leakage",
+    "branch": 1
+   },
+   {
+    "from": "Create Incident",
+    "to": "Incident Ref",
+    "branch": 0
+   },
+   {
+    "from": "Create Incident",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Incident Ref",
+    "to": "Still Open?",
+    "branch": 0
+   },
+   {
+    "from": "Still Open?",
+    "to": "Optimise Strategy (WF-17)",
+    "branch": 0
+   },
+   {
+    "from": "Still Open?",
+    "to": "Log No Leakage",
+    "branch": 1
+   },
+   {
+    "from": "Optimise Strategy (WF-17)",
+    "to": "Request Approval (WF-16)",
+    "branch": 0
+   },
+   {
+    "from": "Request Approval (WF-16)",
+    "to": "Alert Leakage",
+    "branch": 0
+   },
+   {
+    "from": "Alert Leakage",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Daily 07:30",
+   "Run Now"
+  ],
+  "calls": [
+   "WF-16",
+   "WF-17"
+  ]
+ },
+ {
+  "id": "WF-10",
+  "file": "WF-10_customer_churn_prevention.json",
+  "name": "WF-10 Customer Churn Prevention",
+  "nodes": [
+   {
+    "id": "Every Monday 08:00",
+    "type": "scheduleTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 200
+   },
+   {
+    "id": "Run Now",
+    "type": "manualTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 400
+   },
+   {
+    "id": "Start",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 300
+   },
+   {
+    "id": "Run Churn Prevention",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 440,
+    "y": 300
+   },
+   {
+    "id": "Summarise Segments",
+    "type": "code",
+    "kind": "logic",
+    "x": 660,
+    "y": 300
+   },
+   {
+    "id": "Post Summary",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 880,
+    "y": 300
+   },
+   {
+    "id": "Approval Pending?",
+    "type": "if",
+    "kind": "logic",
+    "x": 1100,
+    "y": 300
+   },
+   {
+    "id": "Start Approval (WF-16)",
+    "type": "executeWorkflow",
+    "kind": "action",
+    "x": 1320,
+    "y": 220
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1540,
+    "y": 300
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 660
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 660
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 660
+   }
+  ],
+  "edges": [
+   {
+    "from": "Every Monday 08:00",
+    "to": "Start",
+    "branch": 0
+   },
+   {
+    "from": "Run Now",
+    "to": "Start",
+    "branch": 0
+   },
+   {
+    "from": "Start",
+    "to": "Run Churn Prevention",
+    "branch": 0
+   },
+   {
+    "from": "Run Churn Prevention",
+    "to": "Summarise Segments",
+    "branch": 0
+   },
+   {
+    "from": "Run Churn Prevention",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Summarise Segments",
+    "to": "Approval Pending?",
+    "branch": 0
+   },
+   {
+    "from": "Summarise Segments",
+    "to": "Post Summary",
+    "branch": 0
+   },
+   {
+    "from": "Approval Pending?",
+    "to": "Start Approval (WF-16)",
+    "branch": 0
+   },
+   {
+    "from": "Approval Pending?",
+    "to": "Log Run",
+    "branch": 1
+   },
+   {
+    "from": "Start Approval (WF-16)",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Every Monday 08:00",
+   "Run Now"
+  ],
+  "calls": [
+   "WF-16"
+  ]
+ },
+ {
+  "id": "WF-11",
+  "file": "WF-11_demand_forecasting.json",
+  "name": "WF-11 Demand Forecasting",
+  "nodes": [
+   {
+    "id": "Daily 06:00",
+    "type": "scheduleTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 200
+   },
+   {
+    "id": "Run Now",
+    "type": "manualTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 400
+   },
+   {
+    "id": "Horizons",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 300
+   },
+   {
+    "id": "Forecast",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 440,
+    "y": 300
+   },
+   {
+    "id": "Actuals SQL",
+    "type": "code",
+    "kind": "logic",
+    "x": 660,
+    "y": 300
+   },
+   {
+    "id": "Actuals",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 880,
+    "y": 300
+   },
+   {
+    "id": "Model Health",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1100,
+    "y": 300
+   },
+   {
+    "id": "Compare",
+    "type": "code",
+    "kind": "logic",
+    "x": 1320,
+    "y": 300
+   },
+   {
+    "id": "Post Forecast",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1540,
+    "y": 300
+   },
+   {
+    "id": "Decline Detected?",
+    "type": "if",
+    "kind": "logic",
+    "x": 1760,
+    "y": 300
+   },
+   {
+    "id": "Create Incident",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1980,
+    "y": 220
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2200,
+    "y": 300
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 660
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 660
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 660
+   }
+  ],
+  "edges": [
+   {
+    "from": "Daily 06:00",
+    "to": "Horizons",
+    "branch": 0
+   },
+   {
+    "from": "Run Now",
+    "to": "Horizons",
+    "branch": 0
+   },
+   {
+    "from": "Horizons",
+    "to": "Forecast",
+    "branch": 0
+   },
+   {
+    "from": "Forecast",
+    "to": "Actuals SQL",
+    "branch": 0
+   },
+   {
+    "from": "Forecast",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Actuals SQL",
+    "to": "Actuals",
+    "branch": 0
+   },
+   {
+    "from": "Actuals",
+    "to": "Model Health",
+    "branch": 0
+   },
+   {
+    "from": "Actuals",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Model Health",
+    "to": "Compare",
+    "branch": 0
+   },
+   {
+    "from": "Model Health",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Compare",
+    "to": "Post Forecast",
+    "branch": 0
+   },
+   {
+    "from": "Post Forecast",
+    "to": "Decline Detected?",
+    "branch": 0
+   },
+   {
+    "from": "Decline Detected?",
+    "to": "Create Incident",
+    "branch": 0
+   },
+   {
+    "from": "Decline Detected?",
+    "to": "Log Run",
+    "branch": 1
+   },
+   {
+    "from": "Create Incident",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Create Incident",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Daily 06:00",
+   "Run Now"
+  ],
+  "calls": []
+ },
+ {
+  "id": "WF-12",
+  "file": "WF-12_what_if_simulator.json",
+  "name": "WF-12 What-If Business Simulator",
+  "nodes": [
+   {
+    "id": "What-If Webhook",
+    "type": "webhook",
+    "kind": "trigger",
+    "x": 0,
+    "y": 200
+   },
+   {
+    "id": "Example Scenario (-10% demand)",
+    "type": "manualTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 420
+   },
+   {
+    "id": "Normalise Inputs",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 300
+   },
+   {
+    "id": "Simulate",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 440,
+    "y": 300
+   },
+   {
+    "id": "Summarise Scenario",
+    "type": "code",
+    "kind": "logic",
+    "x": 660,
+    "y": 300
+   },
+   {
+    "id": "Explain Scenario",
+    "type": "chainLlm",
+    "kind": "ai",
+    "x": 880,
+    "y": 300
+   },
+   {
+    "id": "Explain Scenario Groq",
+    "type": "lmChatGroq",
+    "kind": "ai",
+    "x": 880,
+    "y": 500
+   },
+   {
+    "id": "Explain Scenario (Gemini fallback)",
+    "type": "chainLlm",
+    "kind": "ai",
+    "x": 1100,
+    "y": 420
+   },
+   {
+    "id": "Explain Scenario Gemini",
+    "type": "lmChatGoogleGemini",
+    "kind": "ai",
+    "x": 1100,
+    "y": 620
+   },
+   {
+    "id": "Compose Result",
+    "type": "code",
+    "kind": "logic",
+    "x": 1160,
+    "y": 300
+   },
+   {
+    "id": "Via Webhook?",
+    "type": "if",
+    "kind": "logic",
+    "x": 1380,
+    "y": 300
+   },
+   {
+    "id": "Respond",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 1600,
+    "y": 220
+   },
+   {
+    "id": "Post Scenario (manual)",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1600,
+    "y": 420
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1840,
+    "y": 300
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 880
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 880
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 880
+   },
+   {
+    "id": "Respond Failure",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 420,
+    "y": 1040
+   }
+  ],
+  "edges": [
+   {
+    "from": "Explain Scenario Groq",
+    "to": "Explain Scenario",
+    "branch": -1
+   },
+   {
+    "from": "Explain Scenario Gemini",
+    "to": "Explain Scenario (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Explain Scenario",
+    "to": "Compose Result",
+    "branch": 0
+   },
+   {
+    "from": "Explain Scenario",
+    "to": "Explain Scenario (Gemini fallback)",
+    "branch": 1
+   },
+   {
+    "from": "Explain Scenario (Gemini fallback)",
+    "to": "Compose Result",
+    "branch": 0
+   },
+   {
+    "from": "What-If Webhook",
+    "to": "Normalise Inputs",
+    "branch": 0
+   },
+   {
+    "from": "Example Scenario (-10% demand)",
+    "to": "Normalise Inputs",
+    "branch": 0
+   },
+   {
+    "from": "Normalise Inputs",
+    "to": "Simulate",
+    "branch": 0
+   },
+   {
+    "from": "Simulate",
+    "to": "Summarise Scenario",
+    "branch": 0
+   },
+   {
+    "from": "Simulate",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Summarise Scenario",
+    "to": "Explain Scenario",
+    "branch": 0
+   },
+   {
+    "from": "Compose Result",
+    "to": "Via Webhook?",
+    "branch": 0
+   },
+   {
+    "from": "Via Webhook?",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Via Webhook?",
+    "to": "Post Scenario (manual)",
+    "branch": 1
+   },
+   {
+    "from": "Respond",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Post Scenario (manual)",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Respond Failure",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "What-If Webhook",
+   "Example Scenario (-10% demand)"
+  ],
+  "calls": []
+ },
+ {
+  "id": "WF-13",
+  "file": "WF-13_dynamic_pricing_advisor.json",
+  "name": "WF-13 Dynamic Pricing Advisor",
+  "nodes": [
+   {
+    "id": "Every Tuesday 08:00",
+    "type": "scheduleTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 200
+   },
+   {
+    "id": "Run Now",
+    "type": "manualTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 400
+   },
+   {
+    "id": "Start",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 300
+   },
+   {
+    "id": "Get Recommendations",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 440,
+    "y": 300
+   },
+   {
+    "id": "Select Candidates",
+    "type": "code",
+    "kind": "logic",
+    "x": 660,
+    "y": 300
+   },
+   {
+    "id": "Post Advice",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 880,
+    "y": 300
+   },
+   {
+    "id": "One Item per Candidate",
+    "type": "code",
+    "kind": "logic",
+    "x": 1100,
+    "y": 300
+   },
+   {
+    "id": "Request Approval",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1320,
+    "y": 300
+   },
+   {
+    "id": "Approval Refs",
+    "type": "code",
+    "kind": "logic",
+    "x": 1540,
+    "y": 300
+   },
+   {
+    "id": "Any Approval?",
+    "type": "if",
+    "kind": "logic",
+    "x": 1760,
+    "y": 300
+   },
+   {
+    "id": "Notify Reviewers (WF-16)",
+    "type": "executeWorkflow",
+    "kind": "action",
+    "x": 1980,
+    "y": 220
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2200,
+    "y": 300
+   },
+   {
+    "id": "Has Candidates?",
+    "type": "if",
+    "kind": "logic",
+    "x": 880,
+    "y": 440
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 700
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 700
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 700
+   }
+  ],
+  "edges": [
+   {
+    "from": "Every Tuesday 08:00",
+    "to": "Start",
+    "branch": 0
+   },
+   {
+    "from": "Run Now",
+    "to": "Start",
+    "branch": 0
+   },
+   {
+    "from": "Start",
+    "to": "Get Recommendations",
+    "branch": 0
+   },
+   {
+    "from": "Get Recommendations",
+    "to": "Select Candidates",
+    "branch": 0
+   },
+   {
+    "from": "Get Recommendations",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Select Candidates",
+    "to": "Post Advice",
+    "branch": 0
+   },
+   {
+    "from": "Select Candidates",
+    "to": "Has Candidates?",
+    "branch": 0
+   },
+   {
+    "from": "Has Candidates?",
+    "to": "One Item per Candidate",
+    "branch": 0
+   },
+   {
+    "from": "Has Candidates?",
+    "to": "Log Run",
+    "branch": 1
+   },
+   {
+    "from": "One Item per Candidate",
+    "to": "Request Approval",
+    "branch": 0
+   },
+   {
+    "from": "Request Approval",
+    "to": "Approval Refs",
+    "branch": 0
+   },
+   {
+    "from": "Request Approval",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Approval Refs",
+    "to": "Any Approval?",
+    "branch": 0
+   },
+   {
+    "from": "Any Approval?",
+    "to": "Notify Reviewers (WF-16)",
+    "branch": 0
+   },
+   {
+    "from": "Any Approval?",
+    "to": "Log Run",
+    "branch": 1
+   },
+   {
+    "from": "Notify Reviewers (WF-16)",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Every Tuesday 08:00",
+   "Run Now"
+  ],
+  "calls": [
+   "WF-16"
+  ]
+ },
+ {
+  "id": "WF-14",
+  "file": "WF-14_business_risk_radar.json",
+  "name": "WF-14 Business Risk Radar",
+  "nodes": [
+   {
+    "id": "Every 6 hours",
+    "type": "scheduleTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 200
+   },
+   {
+    "id": "Run Now",
+    "type": "manualTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 400
+   },
+   {
+    "id": "Start",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 300
+   },
+   {
+    "id": "Refresh Risks",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 440,
+    "y": 300
+   },
+   {
+    "id": "Open Risks",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 660,
+    "y": 300
+   },
+   {
+    "id": "Heatmap",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 880,
+    "y": 300
+   },
+   {
+    "id": "Assess Radar",
+    "type": "code",
+    "kind": "logic",
+    "x": 1100,
+    "y": 300
+   },
+   {
+    "id": "Critical or High?",
+    "type": "if",
+    "kind": "logic",
+    "x": 1320,
+    "y": 300
+   },
+   {
+    "id": "Post Radar",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1540,
+    "y": 220
+   },
+   {
+    "id": "Critical?",
+    "type": "if",
+    "kind": "logic",
+    "x": 1760,
+    "y": 220
+   },
+   {
+    "id": "Email Managers",
+    "type": "gmail",
+    "kind": "action",
+    "x": 1980,
+    "y": 160
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2200,
+    "y": 300
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 660
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 660
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 660
+   }
+  ],
+  "edges": [
+   {
+    "from": "Every 6 hours",
+    "to": "Start",
+    "branch": 0
+   },
+   {
+    "from": "Run Now",
+    "to": "Start",
+    "branch": 0
+   },
+   {
+    "from": "Start",
+    "to": "Refresh Risks",
+    "branch": 0
+   },
+   {
+    "from": "Refresh Risks",
+    "to": "Open Risks",
+    "branch": 0
+   },
+   {
+    "from": "Refresh Risks",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Open Risks",
+    "to": "Heatmap",
+    "branch": 0
+   },
+   {
+    "from": "Open Risks",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Heatmap",
+    "to": "Assess Radar",
+    "branch": 0
+   },
+   {
+    "from": "Heatmap",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Assess Radar",
+    "to": "Critical or High?",
+    "branch": 0
+   },
+   {
+    "from": "Critical or High?",
+    "to": "Post Radar",
+    "branch": 0
+   },
+   {
+    "from": "Critical or High?",
+    "to": "Log Run",
+    "branch": 1
+   },
+   {
+    "from": "Post Radar",
+    "to": "Critical?",
+    "branch": 0
+   },
+   {
+    "from": "Critical?",
+    "to": "Email Managers",
+    "branch": 0
+   },
+   {
+    "from": "Critical?",
+    "to": "Log Run",
+    "branch": 1
+   },
+   {
+    "from": "Email Managers",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Every 6 hours",
+   "Run Now"
+  ],
+  "calls": []
+ },
+ {
+  "id": "WF-15",
+  "file": "WF-15_root_cause_investigation.json",
+  "name": "WF-15 Automated Root Cause Investigation",
+  "nodes": [
+   {
+    "id": "Called by Another Workflow",
+    "type": "executeWorkflowTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 100
+   },
+   {
+    "id": "Root Cause Webhook",
+    "type": "webhook",
+    "kind": "trigger",
+    "x": 0,
+    "y": 300
+   },
+   {
+    "id": "Daily 08:15 anomaly follow-up",
+    "type": "scheduleTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 500
+   },
+   {
+    "id": "Recent Anomalies",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 220,
+    "y": 500
+   },
+   {
+    "id": "Pick Anomaly",
+    "type": "code",
+    "kind": "logic",
+    "x": 440,
+    "y": 500
+   },
+   {
+    "id": "Normalise",
+    "type": "code",
+    "kind": "logic",
+    "x": 660,
+    "y": 300
+   },
+   {
+    "id": "Get Root Cause",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 880,
+    "y": 300
+   },
+   {
+    "id": "Evaluate Findings",
+    "type": "code",
+    "kind": "logic",
+    "x": 1100,
+    "y": 300
+   },
+   {
+    "id": "Explain Findings",
+    "type": "chainLlm",
+    "kind": "ai",
+    "x": 1320,
+    "y": 300
+   },
+   {
+    "id": "Explain Findings Groq",
+    "type": "lmChatGroq",
+    "kind": "ai",
+    "x": 1320,
+    "y": 500
+   },
+   {
+    "id": "Explain Findings (Gemini fallback)",
+    "type": "chainLlm",
+    "kind": "ai",
+    "x": 1540,
+    "y": 420
+   },
+   {
+    "id": "Explain Findings Gemini",
+    "type": "lmChatGoogleGemini",
+    "kind": "ai",
+    "x": 1540,
+    "y": 620
+   },
+   {
+    "id": "Compose",
+    "type": "code",
+    "kind": "logic",
+    "x": 1600,
+    "y": 300
+   },
+   {
+    "id": "Linked Incident?",
+    "type": "if",
+    "kind": "logic",
+    "x": 1820,
+    "y": 300
+   },
+   {
+    "id": "Get Incident",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2040,
+    "y": 220
+   },
+   {
+    "id": "Can Start Investigation?",
+    "type": "if",
+    "kind": "logic",
+    "x": 2260,
+    "y": 220
+   },
+   {
+    "id": "Mark Investigating",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2480,
+    "y": 140
+   },
+   {
+    "id": "Build Result",
+    "type": "code",
+    "kind": "logic",
+    "x": 2700,
+    "y": 300
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2920,
+    "y": 300
+   },
+   {
+    "id": "Via Webhook?",
+    "type": "if",
+    "kind": "logic",
+    "x": 3140,
+    "y": 300
+   },
+   {
+    "id": "Respond",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 3360,
+    "y": 220
+   },
+   {
+    "id": "Return Result",
+    "type": "code",
+    "kind": "logic",
+    "x": 3360,
+    "y": 400
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 880
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 880
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 880
+   },
+   {
+    "id": "Respond Failure",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 420,
+    "y": 1040
+   }
+  ],
+  "edges": [
+   {
+    "from": "Explain Findings Groq",
+    "to": "Explain Findings",
+    "branch": -1
+   },
+   {
+    "from": "Explain Findings Gemini",
+    "to": "Explain Findings (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Explain Findings",
+    "to": "Compose",
+    "branch": 0
+   },
+   {
+    "from": "Explain Findings",
+    "to": "Explain Findings (Gemini fallback)",
+    "branch": 1
+   },
+   {
+    "from": "Explain Findings (Gemini fallback)",
+    "to": "Compose",
+    "branch": 0
+   },
+   {
+    "from": "Called by Another Workflow",
+    "to": "Normalise",
+    "branch": 0
+   },
+   {
+    "from": "Root Cause Webhook",
+    "to": "Normalise",
+    "branch": 0
+   },
+   {
+    "from": "Daily 08:15 anomaly follow-up",
+    "to": "Recent Anomalies",
+    "branch": 0
+   },
+   {
+    "from": "Recent Anomalies",
+    "to": "Pick Anomaly",
+    "branch": 0
+   },
+   {
+    "from": "Recent Anomalies",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Pick Anomaly",
+    "to": "Normalise",
+    "branch": 0
+   },
+   {
+    "from": "Normalise",
+    "to": "Get Root Cause",
+    "branch": 0
+   },
+   {
+    "from": "Get Root Cause",
+    "to": "Evaluate Findings",
+    "branch": 0
+   },
+   {
+    "from": "Get Root Cause",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Evaluate Findings",
+    "to": "Explain Findings",
+    "branch": 0
+   },
+   {
+    "from": "Compose",
+    "to": "Linked Incident?",
+    "branch": 0
+   },
+   {
+    "from": "Linked Incident?",
+    "to": "Get Incident",
+    "branch": 0
+   },
+   {
+    "from": "Linked Incident?",
+    "to": "Build Result",
+    "branch": 1
+   },
+   {
+    "from": "Get Incident",
+    "to": "Can Start Investigation?",
+    "branch": 0
+   },
+   {
+    "from": "Get Incident",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Can Start Investigation?",
+    "to": "Mark Investigating",
+    "branch": 0
+   },
+   {
+    "from": "Can Start Investigation?",
+    "to": "Build Result",
+    "branch": 1
+   },
+   {
+    "from": "Mark Investigating",
+    "to": "Build Result",
+    "branch": 0
+   },
+   {
+    "from": "Mark Investigating",
+    "to": "Build Result",
+    "branch": 1
+   },
+   {
+    "from": "Mark Investigating",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Build Result",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Log Run",
+    "to": "Via Webhook?",
+    "branch": 0
+   },
+   {
+    "from": "Via Webhook?",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Via Webhook?",
+    "to": "Return Result",
+    "branch": 1
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Respond Failure",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Called by Another Workflow",
+   "Root Cause Webhook",
+   "Daily 08:15 anomaly follow-up"
+  ],
+  "calls": []
+ },
+ {
+  "id": "WF-16",
+  "file": "WF-16_decision_approval_engine.json",
+  "name": "WF-16 Decision Approval Engine",
+  "nodes": [
+   {
+    "id": "Called by Another Workflow",
+    "type": "executeWorkflowTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 150
+   },
+   {
+    "id": "Approval Request Webhook",
+    "type": "webhook",
+    "kind": "trigger",
+    "x": 0,
+    "y": 350
+   },
+   {
+    "id": "Normalise",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 250
+   },
+   {
+    "id": "Via Webhook?",
+    "type": "if",
+    "kind": "logic",
+    "x": 440,
+    "y": 250
+   },
+   {
+    "id": "Respond Accepted",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 660,
+    "y": 150
+   },
+   {
+    "id": "Create Request?",
+    "type": "if",
+    "kind": "logic",
+    "x": 880,
+    "y": 250
+   },
+   {
+    "id": "Create Approval",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1100,
+    "y": 150
+   },
+   {
+    "id": "List Approvals",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1100,
+    "y": 350
+   },
+   {
+    "id": "Approval State",
+    "type": "code",
+    "kind": "logic",
+    "x": 1320,
+    "y": 250
+   },
+   {
+    "id": "Waiting for Decision?",
+    "type": "if",
+    "kind": "logic",
+    "x": 1540,
+    "y": 250
+   },
+   {
+    "id": "Ask Reviewers",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1760,
+    "y": 150
+   },
+   {
+    "id": "Email Reviewers",
+    "type": "gmail",
+    "kind": "action",
+    "x": 1980,
+    "y": 150
+   },
+   {
+    "id": "Wait for Decision",
+    "type": "wait",
+    "kind": "logic",
+    "x": 2200,
+    "y": 150
+   },
+   {
+    "id": "Read Decision",
+    "type": "code",
+    "kind": "logic",
+    "x": 2420,
+    "y": 150
+   },
+   {
+    "id": "Decision?",
+    "type": "switch",
+    "kind": "logic",
+    "x": 2640,
+    "y": 150
+   },
+   {
+    "id": "Record Decision",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2860,
+    "y": 100
+   },
+   {
+    "id": "Verify Status",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 3080,
+    "y": 250
+   },
+   {
+    "id": "Outcome",
+    "type": "code",
+    "kind": "logic",
+    "x": 3300,
+    "y": 250
+   },
+   {
+    "id": "Approved?",
+    "type": "switch",
+    "kind": "logic",
+    "x": 3520,
+    "y": 250
+   },
+   {
+    "id": "Execute Action",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 3740,
+    "y": 150
+   },
+   {
+    "id": "Escalate Incident",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 3740,
+    "y": 450
+   },
+   {
+    "id": "Notify Escalation",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 3960,
+    "y": 450
+   },
+   {
+    "id": "Summarise Outcome",
+    "type": "code",
+    "kind": "logic",
+    "x": 4180,
+    "y": 250
+   },
+   {
+    "id": "Notify Result",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 4400,
+    "y": 250
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 4620,
+    "y": 250
+   },
+   {
+    "id": "Return Result",
+    "type": "code",
+    "kind": "logic",
+    "x": 4840,
+    "y": 250
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 710
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 710
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 710
+   },
+   {
+    "id": "Respond Failure",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 420,
+    "y": 870
+   }
+  ],
+  "edges": [
+   {
+    "from": "Called by Another Workflow",
+    "to": "Normalise",
+    "branch": 0
+   },
+   {
+    "from": "Approval Request Webhook",
+    "to": "Normalise",
+    "branch": 0
+   },
+   {
+    "from": "Normalise",
+    "to": "Via Webhook?",
+    "branch": 0
+   },
+   {
+    "from": "Via Webhook?",
+    "to": "Respond Accepted",
+    "branch": 0
+   },
+   {
+    "from": "Via Webhook?",
+    "to": "Create Request?",
+    "branch": 1
+   },
+   {
+    "from": "Respond Accepted",
+    "to": "Create Request?",
+    "branch": 0
+   },
+   {
+    "from": "Create Request?",
+    "to": "Create Approval",
+    "branch": 0
+   },
+   {
+    "from": "Create Request?",
+    "to": "List Approvals",
+    "branch": 1
+   },
+   {
+    "from": "Create Approval",
+    "to": "Approval State",
+    "branch": 0
+   },
+   {
+    "from": "Create Approval",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "List Approvals",
+    "to": "Approval State",
+    "branch": 0
+   },
+   {
+    "from": "List Approvals",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Approval State",
+    "to": "Waiting for Decision?",
+    "branch": 0
+   },
+   {
+    "from": "Waiting for Decision?",
+    "to": "Ask Reviewers",
+    "branch": 0
+   },
+   {
+    "from": "Waiting for Decision?",
+    "to": "Verify Status",
+    "branch": 1
+   },
+   {
+    "from": "Ask Reviewers",
+    "to": "Email Reviewers",
+    "branch": 0
+   },
+   {
+    "from": "Email Reviewers",
+    "to": "Wait for Decision",
+    "branch": 0
+   },
+   {
+    "from": "Wait for Decision",
+    "to": "Read Decision",
+    "branch": 0
+   },
+   {
+    "from": "Read Decision",
+    "to": "Decision?",
+    "branch": 0
+   },
+   {
+    "from": "Decision?",
+    "to": "Record Decision",
+    "branch": 0
+   },
+   {
+    "from": "Decision?",
+    "to": "Record Decision",
+    "branch": 1
+   },
+   {
+    "from": "Decision?",
+    "to": "Verify Status",
+    "branch": 2
+   },
+   {
+    "from": "Record Decision",
+    "to": "Verify Status",
+    "branch": 0
+   },
+   {
+    "from": "Record Decision",
+    "to": "Verify Status",
+    "branch": 1
+   },
+   {
+    "from": "Record Decision",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Verify Status",
+    "to": "Outcome",
+    "branch": 0
+   },
+   {
+    "from": "Verify Status",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Outcome",
+    "to": "Approved?",
+    "branch": 0
+   },
+   {
+    "from": "Approved?",
+    "to": "Execute Action",
+    "branch": 0
+   },
+   {
+    "from": "Approved?",
+    "to": "Summarise Outcome",
+    "branch": 1
+   },
+   {
+    "from": "Approved?",
+    "to": "Escalate Incident",
+    "branch": 2
+   },
+   {
+    "from": "Execute Action",
+    "to": "Summarise Outcome",
+    "branch": 0
+   },
+   {
+    "from": "Execute Action",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Escalate Incident",
+    "to": "Notify Escalation",
+    "branch": 0
+   },
+   {
+    "from": "Escalate Incident",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Notify Escalation",
+    "to": "Summarise Outcome",
+    "branch": 0
+   },
+   {
+    "from": "Summarise Outcome",
+    "to": "Notify Result",
+    "branch": 0
+   },
+   {
+    "from": "Notify Result",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Log Run",
+    "to": "Return Result",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Respond Failure",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Called by Another Workflow",
+   "Approval Request Webhook"
+  ],
+  "calls": []
+ },
+ {
+  "id": "WF-17",
+  "file": "WF-17_recovery_strategy_optimizer.json",
+  "name": "WF-17 Recovery Strategy Optimizer",
+  "nodes": [
+   {
+    "id": "Called by Another Workflow",
+    "type": "executeWorkflowTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 150
+   },
+   {
+    "id": "Strategy Webhook",
+    "type": "webhook",
+    "kind": "trigger",
+    "x": 0,
+    "y": 350
+   },
+   {
+    "id": "Normalise",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 250
+   },
+   {
+    "id": "Get Incident",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 440,
+    "y": 250
+   },
+   {
+    "id": "Generate Strategies",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 660,
+    "y": 250
+   },
+   {
+    "id": "Rank and Explain",
+    "type": "code",
+    "kind": "logic",
+    "x": 880,
+    "y": 250
+   },
+   {
+    "id": "Post Ranking",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1100,
+    "y": 250
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1320,
+    "y": 250
+   },
+   {
+    "id": "Via Webhook?",
+    "type": "if",
+    "kind": "logic",
+    "x": 1540,
+    "y": 250
+   },
+   {
+    "id": "Respond",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 1760,
+    "y": 170
+   },
+   {
+    "id": "Return Result",
+    "type": "code",
+    "kind": "logic",
+    "x": 1760,
+    "y": 330
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 610
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 610
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 610
+   },
+   {
+    "id": "Respond Failure",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 420,
+    "y": 770
+   }
+  ],
+  "edges": [
+   {
+    "from": "Called by Another Workflow",
+    "to": "Normalise",
+    "branch": 0
+   },
+   {
+    "from": "Strategy Webhook",
+    "to": "Normalise",
+    "branch": 0
+   },
+   {
+    "from": "Normalise",
+    "to": "Get Incident",
+    "branch": 0
+   },
+   {
+    "from": "Get Incident",
+    "to": "Generate Strategies",
+    "branch": 0
+   },
+   {
+    "from": "Get Incident",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Generate Strategies",
+    "to": "Rank and Explain",
+    "branch": 0
+   },
+   {
+    "from": "Generate Strategies",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Rank and Explain",
+    "to": "Post Ranking",
+    "branch": 0
+   },
+   {
+    "from": "Post Ranking",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Log Run",
+    "to": "Via Webhook?",
+    "branch": 0
+   },
+   {
+    "from": "Via Webhook?",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Via Webhook?",
+    "to": "Return Result",
+    "branch": 1
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Respond Failure",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Called by Another Workflow",
+   "Strategy Webhook"
+  ],
+  "calls": []
+ },
+ {
+  "id": "WF-18",
+  "file": "WF-18_closed_loop_automation.json",
+  "name": "WF-18 Closed-Loop Automation",
+  "nodes": [
+   {
+    "id": "Every Wednesday 09:00",
+    "type": "scheduleTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 150
+   },
+   {
+    "id": "Replay Simulation (manual)",
+    "type": "manualTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 350
+   },
+   {
+    "id": "Closed Loop Webhook",
+    "type": "webhook",
+    "kind": "trigger",
+    "x": 0,
+    "y": 550
+   },
+   {
+    "id": "Config",
+    "type": "code",
+    "kind": "logic",
+    "x": 110,
+    "y": 350
+   },
+   {
+    "id": "Normalise",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 350
+   },
+   {
+    "id": "Replay Mode?",
+    "type": "if",
+    "kind": "logic",
+    "x": 440,
+    "y": 350
+   },
+   {
+    "id": "Run Closed Loop (replay)",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 660,
+    "y": 550
+   },
+   {
+    "id": "Summarise Replay",
+    "type": "code",
+    "kind": "logic",
+    "x": 880,
+    "y": 550
+   },
+   {
+    "id": "Incident Given?",
+    "type": "if",
+    "kind": "logic",
+    "x": 660,
+    "y": 200
+   },
+   {
+    "id": "Get Given Incident",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 880,
+    "y": 120
+   },
+   {
+    "id": "Get Detected Incidents",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 880,
+    "y": 280
+   },
+   {
+    "id": "Select Incident",
+    "type": "code",
+    "kind": "logic",
+    "x": 1100,
+    "y": 200
+   },
+   {
+    "id": "Incident Found?",
+    "type": "if",
+    "kind": "logic",
+    "x": 1320,
+    "y": 200
+   },
+   {
+    "id": "Investigate (WF-15)",
+    "type": "executeWorkflow",
+    "kind": "action",
+    "x": 1540,
+    "y": 120
+   },
+   {
+    "id": "Optimise Strategy (WF-17)",
+    "type": "executeWorkflow",
+    "kind": "action",
+    "x": 1760,
+    "y": 120
+   },
+   {
+    "id": "Approve and Execute (WF-16)",
+    "type": "executeWorkflow",
+    "kind": "action",
+    "x": 1980,
+    "y": 120
+   },
+   {
+    "id": "Check Outcomes",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2200,
+    "y": 120
+   },
+   {
+    "id": "Summarise Live",
+    "type": "code",
+    "kind": "logic",
+    "x": 2420,
+    "y": 120
+   },
+   {
+    "id": "Nothing To Do",
+    "type": "code",
+    "kind": "logic",
+    "x": 1540,
+    "y": 340
+   },
+   {
+    "id": "Result",
+    "type": "code",
+    "kind": "logic",
+    "x": 2640,
+    "y": 300
+   },
+   {
+    "id": "Post Summary",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2860,
+    "y": 300
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 3080,
+    "y": 300
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 810
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 810
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 810
+   }
+  ],
+  "edges": [
+   {
+    "from": "Every Wednesday 09:00",
+    "to": "Config",
+    "branch": 0
+   },
+   {
+    "from": "Replay Simulation (manual)",
+    "to": "Config",
+    "branch": 0
+   },
+   {
+    "from": "Closed Loop Webhook",
+    "to": "Config",
+    "branch": 0
+   },
+   {
+    "from": "Config",
+    "to": "Normalise",
+    "branch": 0
+   },
+   {
+    "from": "Normalise",
+    "to": "Replay Mode?",
+    "branch": 0
+   },
+   {
+    "from": "Replay Mode?",
+    "to": "Run Closed Loop (replay)",
+    "branch": 0
+   },
+   {
+    "from": "Replay Mode?",
+    "to": "Incident Given?",
+    "branch": 1
+   },
+   {
+    "from": "Run Closed Loop (replay)",
+    "to": "Summarise Replay",
+    "branch": 0
+   },
+   {
+    "from": "Run Closed Loop (replay)",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Summarise Replay",
+    "to": "Result",
+    "branch": 0
+   },
+   {
+    "from": "Incident Given?",
+    "to": "Get Given Incident",
+    "branch": 0
+   },
+   {
+    "from": "Incident Given?",
+    "to": "Get Detected Incidents",
+    "branch": 1
+   },
+   {
+    "from": "Get Given Incident",
+    "to": "Select Incident",
+    "branch": 0
+   },
+   {
+    "from": "Get Given Incident",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Get Detected Incidents",
+    "to": "Select Incident",
+    "branch": 0
+   },
+   {
+    "from": "Get Detected Incidents",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Select Incident",
+    "to": "Incident Found?",
+    "branch": 0
+   },
+   {
+    "from": "Incident Found?",
+    "to": "Investigate (WF-15)",
+    "branch": 0
+   },
+   {
+    "from": "Incident Found?",
+    "to": "Nothing To Do",
+    "branch": 1
+   },
+   {
+    "from": "Investigate (WF-15)",
+    "to": "Optimise Strategy (WF-17)",
+    "branch": 0
+   },
+   {
+    "from": "Optimise Strategy (WF-17)",
+    "to": "Approve and Execute (WF-16)",
+    "branch": 0
+   },
+   {
+    "from": "Approve and Execute (WF-16)",
+    "to": "Check Outcomes",
+    "branch": 0
+   },
+   {
+    "from": "Check Outcomes",
+    "to": "Summarise Live",
+    "branch": 0
+   },
+   {
+    "from": "Check Outcomes",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Summarise Live",
+    "to": "Result",
+    "branch": 0
+   },
+   {
+    "from": "Nothing To Do",
+    "to": "Result",
+    "branch": 0
+   },
+   {
+    "from": "Result",
+    "to": "Post Summary",
+    "branch": 0
+   },
+   {
+    "from": "Post Summary",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Every Wednesday 09:00",
+   "Replay Simulation (manual)",
+   "Closed Loop Webhook"
+  ],
+  "calls": [
+   "WF-15",
+   "WF-16",
+   "WF-17"
+  ]
+ },
+ {
+  "id": "WF-19",
+  "file": "WF-19_self_healing_pipeline.json",
+  "name": "WF-19 Self-Healing Data & ML Pipeline",
+  "nodes": [
+   {
+    "id": "Error Trigger",
+    "type": "errorTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 300
+   },
+   {
+    "id": "Extract Context",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 300
+   },
+   {
+    "id": "Classify (API)",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 440,
+    "y": 300
+   },
+   {
+    "id": "Local Classification",
+    "type": "code",
+    "kind": "logic",
+    "x": 440,
+    "y": 520
+   },
+   {
+    "id": "Retry Eligibility",
+    "type": "code",
+    "kind": "logic",
+    "x": 700,
+    "y": 300
+   },
+   {
+    "id": "Eligible for Retry?",
+    "type": "if",
+    "kind": "logic",
+    "x": 920,
+    "y": 300
+   },
+   {
+    "id": "Backoff",
+    "type": "wait",
+    "kind": "logic",
+    "x": 1140,
+    "y": 200
+   },
+   {
+    "id": "Retry Execution",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1360,
+    "y": 200
+   },
+   {
+    "id": "Settle",
+    "type": "wait",
+    "kind": "logic",
+    "x": 1580,
+    "y": 200
+   },
+   {
+    "id": "Check Retry",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1800,
+    "y": 200
+   },
+   {
+    "id": "Validate Recovery",
+    "type": "code",
+    "kind": "logic",
+    "x": 2020,
+    "y": 200
+   },
+   {
+    "id": "Recovered?",
+    "type": "if",
+    "kind": "logic",
+    "x": 2240,
+    "y": 200
+   },
+   {
+    "id": "Dead Letter",
+    "type": "code",
+    "kind": "logic",
+    "x": 1140,
+    "y": 520
+   },
+   {
+    "id": "Enqueue DLQ",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1250,
+    "y": 520
+   },
+   {
+    "id": "Read DLQ",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1360,
+    "y": 640
+   },
+   {
+    "id": "Escalation Message",
+    "type": "code",
+    "kind": "logic",
+    "x": 1580,
+    "y": 520
+   },
+   {
+    "id": "Escalate to Slack",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1800,
+    "y": 520
+   },
+   {
+    "id": "Escalate by Gmail",
+    "type": "gmail",
+    "kind": "action",
+    "x": 2020,
+    "y": 640
+   },
+   {
+    "id": "Resolve Notice",
+    "type": "code",
+    "kind": "logic",
+    "x": 2460,
+    "y": 100
+   },
+   {
+    "id": "Notify Recovery",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2680,
+    "y": 100
+   },
+   {
+    "id": "Record Recovery",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2790,
+    "y": 100
+   },
+   {
+    "id": "Audit Recovered",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2900,
+    "y": 100
+   },
+   {
+    "id": "Record Escalation",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2130,
+    "y": 520
+   },
+   {
+    "id": "Audit Escalated",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2240,
+    "y": 520
+   }
+  ],
+  "edges": [
+   {
+    "from": "Error Trigger",
+    "to": "Extract Context",
+    "branch": 0
+   },
+   {
+    "from": "Extract Context",
+    "to": "Classify (API)",
+    "branch": 0
+   },
+   {
+    "from": "Classify (API)",
+    "to": "Retry Eligibility",
+    "branch": 0
+   },
+   {
+    "from": "Classify (API)",
+    "to": "Local Classification",
+    "branch": 1
+   },
+   {
+    "from": "Retry Eligibility",
+    "to": "Eligible for Retry?",
+    "branch": 0
+   },
+   {
+    "from": "Local Classification",
+    "to": "Retry Eligibility",
+    "branch": 0
+   },
+   {
+    "from": "Eligible for Retry?",
+    "to": "Backoff",
+    "branch": 0
+   },
+   {
+    "from": "Eligible for Retry?",
+    "to": "Dead Letter",
+    "branch": 1
+   },
+   {
+    "from": "Backoff",
+    "to": "Retry Execution",
+    "branch": 0
+   },
+   {
+    "from": "Retry Execution",
+    "to": "Settle",
+    "branch": 0
+   },
+   {
+    "from": "Retry Execution",
+    "to": "Dead Letter",
+    "branch": 1
+   },
+   {
+    "from": "Settle",
+    "to": "Check Retry",
+    "branch": 0
+   },
+   {
+    "from": "Check Retry",
+    "to": "Validate Recovery",
+    "branch": 0
+   },
+   {
+    "from": "Validate Recovery",
+    "to": "Recovered?",
+    "branch": 0
+   },
+   {
+    "from": "Recovered?",
+    "to": "Resolve Notice",
+    "branch": 0
+   },
+   {
+    "from": "Recovered?",
+    "to": "Dead Letter",
+    "branch": 1
+   },
+   {
+    "from": "Resolve Notice",
+    "to": "Notify Recovery",
+    "branch": 0
+   },
+   {
+    "from": "Notify Recovery",
+    "to": "Record Recovery",
+    "branch": 0
+   },
+   {
+    "from": "Record Recovery",
+    "to": "Audit Recovered",
+    "branch": 0
+   },
+   {
+    "from": "Dead Letter",
+    "to": "Enqueue DLQ",
+    "branch": 0
+   },
+   {
+    "from": "Enqueue DLQ",
+    "to": "Read DLQ",
+    "branch": 0
+   },
+   {
+    "from": "Read DLQ",
+    "to": "Escalation Message",
+    "branch": 0
+   },
+   {
+    "from": "Escalation Message",
+    "to": "Escalate to Slack",
+    "branch": 0
+   },
+   {
+    "from": "Escalate to Slack",
+    "to": "Record Escalation",
+    "branch": 0
+   },
+   {
+    "from": "Escalate to Slack",
+    "to": "Escalate by Gmail",
+    "branch": 1
+   },
+   {
+    "from": "Escalate by Gmail",
+    "to": "Record Escalation",
+    "branch": 0
+   },
+   {
+    "from": "Record Escalation",
+    "to": "Audit Escalated",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Error Trigger"
+  ],
+  "calls": []
+ },
+ {
+  "id": "WF-20",
+  "file": "WF-20_executive_intelligence_agent.json",
+  "name": "WF-20 Executive Intelligence Agent",
+  "nodes": [
+   {
+    "id": "Weekdays 07:30",
+    "type": "scheduleTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 150
+   },
+   {
+    "id": "Run Now",
+    "type": "manualTrigger",
+    "kind": "trigger",
+    "x": 0,
+    "y": 350
+   },
+   {
+    "id": "Executive Webhook",
+    "type": "webhook",
+    "kind": "trigger",
+    "x": 0,
+    "y": 550
+   },
+   {
+    "id": "Start",
+    "type": "code",
+    "kind": "logic",
+    "x": 220,
+    "y": 350
+   },
+   {
+    "id": "Executive Summary",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 440,
+    "y": 350
+   },
+   {
+    "id": "Model Health",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 660,
+    "y": 350
+   },
+   {
+    "id": "Service Health",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 880,
+    "y": 350
+   },
+   {
+    "id": "Reliability Metrics",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 1100,
+    "y": 350
+   },
+   {
+    "id": "Compile Facts",
+    "type": "code",
+    "kind": "logic",
+    "x": 1320,
+    "y": 350
+   },
+   {
+    "id": "Write Briefing",
+    "type": "chainLlm",
+    "kind": "ai",
+    "x": 1540,
+    "y": 350
+   },
+   {
+    "id": "Write Briefing Groq",
+    "type": "lmChatGroq",
+    "kind": "ai",
+    "x": 1540,
+    "y": 550
+   },
+   {
+    "id": "Write Briefing (Gemini fallback)",
+    "type": "chainLlm",
+    "kind": "ai",
+    "x": 1760,
+    "y": 470
+   },
+   {
+    "id": "Write Briefing Gemini",
+    "type": "lmChatGoogleGemini",
+    "kind": "ai",
+    "x": 1760,
+    "y": 670
+   },
+   {
+    "id": "Compose Briefing",
+    "type": "code",
+    "kind": "logic",
+    "x": 1820,
+    "y": 350
+   },
+   {
+    "id": "Via Webhook?",
+    "type": "if",
+    "kind": "logic",
+    "x": 2040,
+    "y": 350
+   },
+   {
+    "id": "Respond",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 2260,
+    "y": 270
+   },
+   {
+    "id": "Post Briefing",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2260,
+    "y": 450
+   },
+   {
+    "id": "Email Briefing",
+    "type": "gmail",
+    "kind": "action",
+    "x": 2480,
+    "y": 450
+   },
+   {
+    "id": "Log Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 2700,
+    "y": 350
+   },
+   {
+    "id": "Prepare Error",
+    "type": "code",
+    "kind": "logic",
+    "x": 200,
+    "y": 930
+   },
+   {
+    "id": "Report Error",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 420,
+    "y": 930
+   },
+   {
+    "id": "Log Failed Run",
+    "type": "httpRequest",
+    "kind": "data",
+    "x": 640,
+    "y": 930
+   },
+   {
+    "id": "Respond Failure",
+    "type": "respondToWebhook",
+    "kind": "output",
+    "x": 420,
+    "y": 1090
+   }
+  ],
+  "edges": [
+   {
+    "from": "Model Health",
+    "to": "Service Health",
+    "branch": 0
+   },
+   {
+    "from": "Model Health",
+    "to": "Service Health",
+    "branch": 1
+   },
+   {
+    "from": "Model Health",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Service Health",
+    "to": "Reliability Metrics",
+    "branch": 0
+   },
+   {
+    "from": "Service Health",
+    "to": "Reliability Metrics",
+    "branch": 1
+   },
+   {
+    "from": "Service Health",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Reliability Metrics",
+    "to": "Compile Facts",
+    "branch": 0
+   },
+   {
+    "from": "Reliability Metrics",
+    "to": "Compile Facts",
+    "branch": 1
+   },
+   {
+    "from": "Reliability Metrics",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Write Briefing Groq",
+    "to": "Write Briefing",
+    "branch": -1
+   },
+   {
+    "from": "Write Briefing Gemini",
+    "to": "Write Briefing (Gemini fallback)",
+    "branch": -1
+   },
+   {
+    "from": "Write Briefing",
+    "to": "Compose Briefing",
+    "branch": 0
+   },
+   {
+    "from": "Write Briefing",
+    "to": "Write Briefing (Gemini fallback)",
+    "branch": 1
+   },
+   {
+    "from": "Write Briefing (Gemini fallback)",
+    "to": "Compose Briefing",
+    "branch": 0
+   },
+   {
+    "from": "Weekdays 07:30",
+    "to": "Start",
+    "branch": 0
+   },
+   {
+    "from": "Run Now",
+    "to": "Start",
+    "branch": 0
+   },
+   {
+    "from": "Executive Webhook",
+    "to": "Start",
+    "branch": 0
+   },
+   {
+    "from": "Start",
+    "to": "Executive Summary",
+    "branch": 0
+   },
+   {
+    "from": "Executive Summary",
+    "to": "Model Health",
+    "branch": 0
+   },
+   {
+    "from": "Executive Summary",
+    "to": "Prepare Error",
+    "branch": 1
+   },
+   {
+    "from": "Compile Facts",
+    "to": "Write Briefing",
+    "branch": 0
+   },
+   {
+    "from": "Compose Briefing",
+    "to": "Via Webhook?",
+    "branch": 0
+   },
+   {
+    "from": "Via Webhook?",
+    "to": "Respond",
+    "branch": 0
+   },
+   {
+    "from": "Via Webhook?",
+    "to": "Post Briefing",
+    "branch": 1
+   },
+   {
+    "from": "Post Briefing",
+    "to": "Email Briefing",
+    "branch": 0
+   },
+   {
+    "from": "Email Briefing",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Respond",
+    "to": "Log Run",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Report Error",
+    "branch": 0
+   },
+   {
+    "from": "Prepare Error",
+    "to": "Respond Failure",
+    "branch": 0
+   },
+   {
+    "from": "Report Error",
+    "to": "Log Failed Run",
+    "branch": 0
+   }
+  ],
+  "triggers": [
+   "Weekdays 07:30",
+   "Run Now",
+   "Executive Webhook"
+  ],
+  "calls": []
+ }
+]
