@@ -102,7 +102,11 @@ def train_forecast(target: str, actor: str) -> tuple[dict, dict]:
     booster, meta = forecast.fit_final(target, ev)
     same = registry.identical_to_active(name, booster)
     if same:
-        return ev, _unchanged(name, same, ev, actor, {"horizons": ev.get("horizons")})
+        out = _unchanged(name, same, ev, actor, {"horizons": ev.get("horizons")})
+        has_rows = (db.fetch_one("SELECT count(*) AS n FROM app.forecasts WHERE target = %s", (target,)) or {}).get("n", 0) > 0
+        if not has_rows:
+            store_forecasts(meta, target)
+        return ev, out
     cand = registry.register_xgb_candidate(name, booster, meta, ev, actor)
     res = registry.promote(name, cand["version"], actor)
     out = _decision(name, cand, res)
@@ -121,7 +125,11 @@ def train_churn(actor: str, src: churn.Source | None = None) -> tuple[dict, dict
     meta["evaluation"] = ev
     same = registry.identical_to_active("churn", booster)
     if same:
-        return ev, _unchanged("churn", same, ev, actor, {}, src), src
+        out = _unchanged("churn", same, ev, actor, {}, src)
+        has_scores = (db.fetch_one("SELECT count(*) AS n FROM app.churn_scores") or {}).get("n", 0) > 0
+        if not has_scores:
+            out["scoring"] = score_churn(src)
+        return ev, out, src
     cand = registry.register_xgb_candidate("churn", booster, meta, ev, actor)
     res = registry.promote("churn", cand["version"], actor)
     out = _decision("churn", cand, res)
