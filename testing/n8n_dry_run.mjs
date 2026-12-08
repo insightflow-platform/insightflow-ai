@@ -26,7 +26,8 @@ const fail = (m) => { failures++; console.log('   FAIL', m); };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 // ---------------------------------------------------------------- loading
-const FILES = fs.readdirSync(WFDIR).filter(f => /^WF-\d\d_.*\.json$/.test(f)).sort();
+const WF_RE = /^(?:WF-)?\d\d(?:\s*-\s*|_).*\.json$/;
+const FILES = fs.readdirSync(WFDIR).filter(f => WF_RE.test(f)).sort();
 const WFS = {};          // file -> { wf, byName }
 const BY_ID = {};        // workflow id -> file
 for (const f of FILES) {
@@ -35,7 +36,10 @@ for (const f of FILES) {
   WFS[f] = { wf, byName: Object.fromEntries(wf.nodes.map(n => [n.name, n])) };
   BY_ID[wf.id] = f;
 }
-const fileOf = (n) => FILES.find(f => f.startsWith(`WF-${String(n).padStart(2, '0')}_`));
+const fileOf = (n) => {
+  const pad = String(n).padStart(2, '0');
+  return FILES.find(f => f.startsWith(`${pad} - `) || f.startsWith(`WF-${pad}_`));
+};
 
 // ---------------------------------------------------------------- --check: every expression and Code node must compile
 const CTX_NAMES = ['$', '$json', '$input', '$execution', '$workflow', '$fromAI', '$itemIndex', '$items'];
